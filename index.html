@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#00685f">
+<meta name="robots" content="noindex, nofollow">
+<title>ERM Klinik</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=add,arrow_forward,autorenew,badge,biotech,block,bolt,campaign,check_circle,circle,clinical_notes,close,cloud_off,confirmation_number,dashboard,database,delete,download,edit,edit_note,emergency,error,folder_open,groups,history,hourglass_top,how_to_reg,inbox,info,inventory,inventory_2,leaderboard,link,list_alt,local_hospital,local_pharmacy,lock,logout,manage_accounts,medical_services,medication,menu,monitor_heart,open_in_new,person_add,person_search,place,print,priority_high,receipt_long,refresh,restart_alt,save,science,search,send,settings,shield,show_chart,sick,skip_next,speed,stethoscope,task_alt,timer,touch_app,tv,vaccines,verified,verified_user,visibility,visibility_off,volume_up,warning&display=block" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ===== LOGIN ===== -->
+<main id="login" hidden>
+  <div class="login-bg" aria-hidden="true"></div>
+  <form id="login-form" class="login-card" autocomplete="on">
+    <div class="login-logo"><span class="ms">local_hospital</span></div>
+    <h1>ERM Klinik</h1>
+    <p class="muted">Visionary Healthcare EMR — masuk untuk melanjutkan</p>
+    <div class="field"><label for="lu">Username</label><input id="lu" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+    <div class="field"><label for="lp">Password</label>
+      <div class="pw"><input id="lp" name="password" type="password" autocomplete="current-password" required><button type="button" id="show-pw" class="icon-btn" aria-label="Tampilkan password"><span class="ms">visibility</span></button></div></div>
+    <div id="login-err" class="alert alert-err" role="alert" hidden></div>
+    <button class="btn btn-primary btn-block btn-lg" type="submit">Masuk</button>
+    <p class="login-foot">Akses hanya untuk petugas klinik. Seluruh aktivitas tercatat.</p>
+  </form>
+</main>
+
+<!-- ===== KERANGKA APLIKASI ===== -->
+<div id="shell" class="shell" hidden>
+  <aside id="sidebar" class="sidebar" aria-label="Menu utama">
+    <div class="sb-brand"><span class="sb-logo"><span class="ms">local_hospital</span></span><div><b>ERM Klinik</b><small id="klinik-nama">Visionary Healthcare EMR</small></div></div>
+    <nav id="sb-nav" class="sb-nav"></nav>
+    <div class="sb-foot"><span class="dot"></span><div><small>Sistem EMR v1.0</small><b>Terhubung</b></div></div>
+  </aside>
+  <div id="scrim" class="scrim"></div>
+  <div class="main">
+    <header class="topbar">
+      <button id="hamburger" class="icon-btn only-m" aria-label="Buka menu"><span class="ms">menu</span></button>
+      <h2 id="page-title">ERM Klinik</h2>
+      <span id="offline" class="badge b-err" hidden><span class="ms">cloud_off</span>Offline</span>
+      <div class="grow"></div>
+      <span class="top-time"><span class="dot"></span><b id="top-clock">--:--</b> WIB</span>
+      <button id="user-chip" class="user-chip" aria-label="Profil pengguna"><span><b id="user-name">—</b><small id="user-role"></small></span><i id="user-av" class="av">?</i></button>
+    </header>
+    <main id="app" class="content"></main>
+  </div>
+  <nav id="bottomnav" class="bottomnav" aria-label="Navigasi cepat"></nav>
+</div>
+
+<!-- ===== LAYAR TV & VERIFIKASI ===== -->
+<div id="tv" class="tv" hidden></div>
+<div id="verif" class="verif" hidden></div>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<div id="print-area" aria-hidden="true"></div>
+
+<script src="js/config.js"></script>
+<script src="js/icd.js" defer></script>
+<script src="js/core.js" defer></script>
+<script src="js/pages-front.js" defer></script>
+<script src="js/pages-clinical.js" defer></script>
+<script src="js/pages-admin.js" defer></script>
+<script src="js/tv.js" defer></script>
+<script src="js/app.js" defer></script>
+</body>
+</html>
