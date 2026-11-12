@@ -55,7 +55,7 @@ const Perf = {
 };
 
 /* ---------- API ---------- */
-const READ_ACTIONS = /^(bootstrap|batch|cariPasien|antrianList|perawatDetail|dokterDetail|riwayatLengkap|labList|labDetail|labMaster|farmasiList|farmasiDetail|obatList|dashboard|laporan|userList|layarList|configGet)$/;
+const READ_ACTIONS = /^(bootstrap|batch|cariPasien|antrianList|perawatDetail|dokterDetail|riwayatLengkap|labList|labDetail|labMaster|farmasiList|farmasiDetail|obatList|dashboard|laporan|userList|layarList|configGet|kiosInfo)$/;
 async function apiOnce(action, data, timeout, reqId) {
   const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), timeout), t0 = performance.now();
   try {
@@ -170,7 +170,7 @@ function emptyBox(icon, teks, sub) { return '<div class="empty">' + ic(icon || '
 function retryBox(msg, action) { return '<div class="empty err">' + ic('cloud_off') + '<b>' + esc(msg || 'Gagal memuat data') + '</b><button class="btn btn-ghost btn-sm" data-retry="' + esc(action || '') + '">' + ic('refresh') + 'Coba lagi</button></div>'; }
 function badge(teks, kind, icon) { return '<span class="badge b-' + (kind || 'mut') + '">' + (icon ? ic(icon) : '') + esc(teks) + '</span>'; }
 function statusBadge(status) {
-  const m = { Menunggu: ['warn', 'hourglass_top'], Dipanggil: ['info', 'volume_up'], Diproses: ['ok', 'stethoscope'], Dilewati: ['mut', 'skip_next'], Selesai: ['ok', 'check_circle'] };
+  const m = { Menunggu: ['warn', 'hourglass_top'], Dipanggil: ['info', 'volume_up'], Diproses: ['ok', 'stethoscope'], Dilewati: ['mut', 'skip_next'], Selesai: ['ok', 'check_circle'], Batal: ['mut', 'cancel'] };
   const x = m[status] || ['mut', 'info'];
   return badge(status, x[0], x[1]);
 }
@@ -198,7 +198,7 @@ async function cetakDokumen(btn, data) {
 /* ---------- halaman & router ---------- */
 function registerPage(name, def) { App.pages[name] = Object.assign({ roles: null, nav: true, icon: 'circle' }, def); App.order.push(name); }
 const ADMIN_ORDER = ['dashboard', 'pendaftaran', 'perawat', 'dokter', 'lab', 'farmasi', 'layar', 'master', 'pengguna', 'pengaturan'];
-const DEFAULT_PAGE = { ADMIN: 'dashboard', LOKET: 'pendaftaran', PERAWAT: 'perawat', DOKTER: 'dokter', LAB: 'lab', FARMASI: 'farmasi' };
+const DEFAULT_PAGE = { ADMIN: 'dashboard', LOKET: 'pendaftaran', PERAWAT: 'perawat', DOKTER: 'dokter', BIDAN: 'dokter', LAB: 'lab', FARMASI: 'farmasi' };
 function pagesFor(role) {
   const list = App.order.filter(n => { const p = App.pages[n]; return p.nav !== false && (role === 'ADMIN' || !p.roles || p.roles.indexOf(role) > -1); });
   return role === 'ADMIN' ? list.sort((a, b) => ADMIN_ORDER.indexOf(a) - ADMIN_ORDER.indexOf(b)) : list;
@@ -240,4 +240,16 @@ function logout() {
   App.token = ''; Store.del('session'); clearDataCache(); App.user = null;
   $$('.page').forEach(p => p.remove()); App.current = '';
   showLogin();
+}
+
+/* ---------- tiket antrian & cetak ---------- */
+function cetakHtml(html) {
+  const a = $('#print-area'); a.innerHTML = html; document.body.classList.add('printing'); window.print();
+  setTimeout(() => document.body.classList.remove('printing'), 500);
+}
+/** Tiket nomor antrian (kios & loket). d: {no_antrian, poli, ruang, waktu} */
+function tiketKartu(d) {
+  return '<div class="kartu-antrian" id="kartu-print"><div class="kartu-top"><span class="badge b-ok">' + ic('confirmation_number') + 'Nomor antrian Anda</span><small>' + esc(fmtTgl(d.waktu)) + ' ' + esc(fmtJam(d.waktu)) + ' WIB</small></div>' +
+    '<div class="kartu-poli">' + esc(d.poli) + '</div><div class="kartu-no">' + esc(d.no_antrian) + '</div>' +
+    '<p class="kartu-note">Silakan menunggu dan perhatikan layar antrian. Anda akan dipanggil ke loket pendaftaran. Simpan nomor ini sampai obat diterima.</p></div>';
 }

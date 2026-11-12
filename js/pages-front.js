@@ -17,21 +17,24 @@ function rosterItem(r, sel) {
 }
 
 /* ============================================================
-   PENDAFTARAN & ANTRIAN
+   PENDAFTARAN & ANTRIAN LOKET
+   Alur: pasien ambil nomor (kios / petugas) -> dipanggil ke loket -> isi data -> teruskan
+   ke Perawat ATAU langsung ke pemeriksa (dokter/bidan). Nomor TIDAK berganti.
    ============================================================ */
 registerPage('pendaftaran', {
   title: 'Pendaftaran & Antrian', icon: 'how_to_reg', roles: ['LOKET'],
   template() {
     const poli = (App.boot.poli || []);
-    return '<div class="page-h"><div><h1>Pendaftaran & Antrian</h1><p>Daftarkan pasien, terbitkan satu nomor antrian yang dipakai sampai kunjungan selesai.</p></div>' +
+    return '<div class="page-h"><div><h1>Pendaftaran & Antrian Loket</h1><p>Pasien mengambil nomor dulu. Panggil nomornya, isi data pasien, lalu teruskan ke perawat atau langsung ke pemeriksa — nomor tetap sama.</p></div>' +
       '<button class="btn btn-ghost" data-refresh>' + ic('refresh') + 'Segarkan</button></div>' +
       '<div class="kpis" data-kpis>' + skeleton(4) + '</div>' +
       '<div class="grid-main">' +
       '<div class="col">' +
+        '<section class="card"><div class="card-h">' + ic('confirmation_number') + '<div><h2>Antrean Menunggu di Loket</h2><p>Panggil nomor, lalu tekan “Layani” untuk mengisi data pasien</p></div></div><div class="lq-list" data-lq>' + skeleton(3) + '</div></section>' +
         '<section class="card"><div class="card-h">' + ic('person_search') + '<div><h2>Cari Data Pasien Terdaftar</h2><p>Ketik 3 huruf nama, 16 digit NIK, atau No. RM</p></div></div>' +
-        '<label class="search">' + ic('search') + '<input type="search" name="q" placeholder="Contoh: Siti, 3271…, RM-2026-0001" autocomplete="off" aria-label="Cari pasien"></label>' +
-        '<div class="results" data-results></div></section>' +
-        '<section class="card"><div class="card-h">' + ic('person_add') + '<div><h2>Formulir Pasien</h2><p data-mode>Pasien baru — No. RM dibuat otomatis</p></div><button class="btn btn-ghost btn-sm" data-reset>' + ic('restart_alt') + 'Bersihkan</button></div>' +
+        '<label class="search">' + ic('search') + '<input type="search" name="q" placeholder="Contoh: Siti, 3271…, RM-2026-0001" autocomplete="off" aria-label="Cari pasien"></label><div class="results" data-results></div></section>' +
+        '<section class="card"><div class="card-h">' + ic('person_add') + '<div><h2>Formulir Pasien</h2><p data-mode>Pilih nomor dari antrean loket (tombol “Layani”).</p></div><button class="btn btn-ghost btn-sm" data-reset>' + ic('restart_alt') + 'Bersihkan</button></div>' +
+        '<div class="alert alert-ok" data-melayani hidden></div>' +
         '<div class="form-grid">' +
           '<div class="field"><label>No. Rekam Medis</label><input name="no_rm" readonly placeholder="Otomatis saat disimpan"></div>' +
           '<div class="field"><label>NIK (16 digit) <b class="req">*</b></label><input name="NIK" inputmode="numeric" maxlength="16" autocomplete="off" placeholder="16 digit"><label class="chk"><input type="checkbox" name="tanpaNik"> Belum punya NIK (misal bayi)</label></div>' +
@@ -41,18 +44,23 @@ registerPage('pendaftaran', {
           '<div class="field"><label>No. HP / WhatsApp <b class="req">*</b></label><input name="No_HP" inputmode="tel" placeholder="0812…"></div>' +
           '<div class="field"><label>Jenis Penjamin <b class="req">*</b></label><select name="penjamin"><option>Umum</option><option>BPJS Kesehatan</option><option>Asuransi Swasta</option><option>Perusahaan</option></select></div>' +
           '<div class="field"><label class="warn-l">' + ic('warning') + 'Riwayat Alergi Obat</label><input name="Alergi" placeholder="Contoh: Amoxicillin, Paracetamol"></div>' +
+          '<div class="field span2"><label>Keluhan Utama <span class="muted" data-wajibk></span></label><input name="keluhan" placeholder="Ringkas, misal: demam 3 hari / kontrol hamil"></div>' +
           '<div class="field span2"><label>Alamat Domisili</label><textarea name="Alamat" rows="2" placeholder="Jalan, RT/RW, kelurahan, kecamatan, kota"></textarea></div>' +
-          '<div class="field span2"><label>Keluhan Utama (opsional)</label><input name="keluhan" placeholder="Ringkas, misal: demam 3 hari"></div>' +
         '</div></section>' +
       '</div>' +
       '<div class="col">' +
-        '<section class="card"><div class="card-h">' + ic('confirmation_number') + '<div><h2>Penerbitan Antrian</h2><p>Pilih poli tujuan pelayanan</p></div></div>' +
-        '<div class="poli-grid" data-poli>' + poli.map(p => '<button type="button" class="poli-btn" data-poli="' + esc(p.kode) + '"><b>' + esc(p.nama) + '</b><small>Awalan ' + esc(p.prefix) + ' • <span data-cnt="' + esc(p.kode) + '">0</span> antre</small></button>').join('') + '</div>' +
-        '<div class="field"><label>Dokter Jaga</label><select name="dokter"><option value="">— Dokter mana saja —</option></select></div>' +
-        '<label class="chk danger"><input type="checkbox" name="prioritas"> ' + ic('priority_high') + 'Prioritas khusus (lansia / darurat)</label>' +
-        '<button class="btn btn-primary btn-block btn-lg" data-submit>' + ic('print') + 'Terbitkan Nomor Antrian</button>' +
+        '<section class="card"><div class="card-h">' + ic('arrow_forward') + '<div><h2>Teruskan ke</h2><p>Setelah data pasien disimpan</p></div></div>' +
+        '<div class="seg3" data-tujuan><label><input type="radio" name="tujuan" value="Perawat" checked><span>' + ic('monitor_heart') + '<b>Perawat</b><small>TTV & triase dulu</small></span></label><label><input type="radio" name="tujuan" value="Dokter"><span>' + ic('stethoscope') + '<b>Langsung ke pemeriksa</b><small>Dokter / Bidan</small></span></label></div>' +
+        '<div class="field"><label>Dokter / Bidan jaga</label><select name="dokter"><option value="">— Siapa saja —</option></select></div>' +
+        '<div class="alert alert-warn sm" data-langsung hidden>' + ic('info') + '<div>Pasien tidak lewat perawat: <b>keluhan</b> dan <b>alergi</b> wajib dicatat di sini. TTV akan dicatat oleh pemeriksa.<label class="chk"><input type="checkbox" name="tanpaAlergi"> Tidak ada alergi</label></div></div>' +
+        '<label class="chk danger"><input type="checkbox" name="prioritas"> ' + ic('priority_high') + 'Prioritas khusus (lansia / ibu hamil / darurat)</label>' +
+        '<button class="btn btn-primary btn-block btn-lg" data-submit>' + ic('send') + '<span data-submit-t>Simpan & Teruskan</span></button>' +
         '<div class="alert alert-err" data-err hidden></div></section>' +
-        '<div data-kartu></div>' +
+        '<section class="card"><div class="card-h">' + ic('print') + '<div><h2>Ambilkan Nomor</h2><p>Untuk lansia, kios rusak, atau pasien tanpa tiket</p></div></div>' +
+        '<div class="poli-grid" data-poli>' + poli.map(p => '<button type="button" class="poli-btn" data-poli="' + esc(p.kode) + '"><b>' + esc(p.nama) + '</b><small>Awalan ' + esc(p.prefix) + ' • <span data-cnt="' + esc(p.kode) + '">0</span> antre</small></button>').join('') + '</div>' +
+        '<button class="btn btn-ghost btn-block" data-ambil>' + ic('confirmation_number') + 'Ambil Nomor Antrian</button>' +
+        '<p class="muted" style="font-size:12px">Pilih poli lalu “Ambil Nomor”. Bila pasien sudah di depan Anda dan tidak punya tiket, pilih poli ini lalu isi formulir dan tekan “Simpan & Teruskan” — nomor terbit otomatis.</p>' +
+        '<div data-kartu></div></section>' +
       '</div></div>' +
       '<section class="card"><div class="card-h">' + ic('list_alt') + '<div><h2>Daftar Antrian Hari Ini</h2><p>Satu nomor per pasien — terlihat di tahap mana pun ia berada</p></div>' +
         '<div class="filters"><select data-fpoli aria-label="Filter poli"><option value="">Semua poli</option>' + poli.map(p => '<option value="' + esc(p.kode) + '">' + esc(p.nama) + '</option>').join('') + '</select>' +
@@ -60,27 +68,31 @@ registerPage('pendaftaran', {
         '<div class="table-wrap" data-table>' + skeleton(4) + '</div></section>';
   },
   init(el) {
-    const st = el._st = { pasien: null, poli: '', rows: [], stat: null };
+    const st = el._st = { rows: [], stat: null, sel: '', selRow: null, pasien: null, poli: '', sudahDaftar: false };
     const q = n => $('[name="' + n + '"]', el);
-    const setDokter = () => {
-      const sel = q('dokter'), dk = (App.boot.dokter || []).filter(d => !st.poli || !d.poli || d.poli === st.poli);
-      sel.innerHTML = '<option value="">— Dokter mana saja —</option>' + dk.map(d => '<option value="' + esc(d.username) + '">' + esc(d.nama) + '</option>').join('');
+    const lock = ro => { ['NIK', 'Nama', 'Tgl_Lahir'].forEach(n => { q(n).readOnly = ro; }); $$('[name="JK"]', el).forEach(r => { r.disabled = ro; }); q('tanpaNik').disabled = ro; };
+    const setDokter = poliKode => {
+      const sel = q('dokter'), dk = (App.boot.dokter || []).filter(d => !poliKode || !d.poli || d.poli === poliKode);
+      sel.innerHTML = '<option value="">— Siapa saja —</option>' + dk.map(d => '<option value="' + esc(d.username) + '">' + esc(d.nama) + (d.peran === 'BIDAN' ? ' (Bidan)' : '') + '</option>').join('');
     };
-    el._setDokter = setDokter;
-    const lock = (ro) => { ['NIK', 'Nama', 'Tgl_Lahir'].forEach(n => { q(n).readOnly = ro; }); $$('[name="JK"]', el).forEach(r => { r.disabled = ro; }); q('tanpaNik').disabled = ro; };
-    const reset = () => {
-      st.pasien = null; ['no_rm', 'NIK', 'Nama', 'Tgl_Lahir', 'No_HP', 'Alergi', 'Alamat', 'keluhan'].forEach(n => { q(n).value = ''; });
-      $$('[name="JK"]', el).forEach(r => { r.checked = false; }); q('tanpaNik').checked = false; q('prioritas').checked = false; q('penjamin').selectedIndex = 0;
-      lock(false); $('[data-mode]', el).textContent = 'Pasien baru — No. RM dibuat otomatis'; $('[data-err]', el).hidden = true;
+    const cekTujuan = () => {
+      const dok = ($$('[name="tujuan"]', el).find(r => r.checked) || {}).value === 'Dokter';
+      $('[data-langsung]', el).hidden = !dok; $('[data-wajibk]', el).textContent = dok ? '(wajib untuk langsung ke pemeriksa)' : '(opsional)';
+      this.ubahTombol(el);
     };
-    const pilih = p => {
+    const resetForm = () => {
+      st.pasien = null; st.sudahDaftar = false; ['no_rm', 'NIK', 'Nama', 'Tgl_Lahir', 'No_HP', 'Alergi', 'Alamat', 'keluhan'].forEach(n => { q(n).value = ''; });
+      $$('[name="JK"]', el).forEach(r => { r.checked = false; }); q('tanpaNik').checked = false; q('NIK').disabled = false; q('prioritas').checked = false; q('tanpaAlergi').checked = false; q('penjamin').selectedIndex = 0;
+      lock(false); $('[data-err]', el).hidden = true;
+    };
+    el._reset = resetForm; el._setDokter = setDokter; el._cekTujuan = cekTujuan; el._lock = lock;
+    const pilihPasien = p => {
       st.pasien = p; q('no_rm').value = p.no_rm; q('NIK').value = p.nik || ''; q('Nama').value = p.nama; q('Tgl_Lahir').value = p.tgl_lahir; q('No_HP').value = p.no_hp || '';
       q('Alergi').value = p.alergi || ''; q('Alamat').value = p.alamat || ''; $$('[name="JK"]', el).forEach(r => { r.checked = r.value === p.jk; });
       const opt = $$('[name="penjamin"] option', el).find(o => o.textContent === p.penjamin); if (opt) opt.selected = true;
-      lock(true); $('[data-mode]', el).textContent = 'Pasien lama — ' + p.nama + ' (' + p.no_rm + '). Kontak, alergi & penjamin masih bisa diubah.';
-      $('[data-results]', el).innerHTML = '';
+      lock(true); $('[data-mode]', el).textContent = 'Pasien lama — ' + p.nama + ' (' + p.no_rm + '). Kontak, alergi & penjamin masih bisa diubah.'; $('[data-results]', el).innerHTML = '';
     };
-    el._reset = reset;
+    el._pilihPasien = pilihPasien;
     const cari = debounce(async () => {
       const v = q('q').value.trim(), box = $('[data-results]', el);
       if (v.length < 3) { box.innerHTML = ''; return; }
@@ -91,84 +103,134 @@ registerPage('pendaftaran', {
       box._data = r.data;
     }, 350);
     q('q').addEventListener('input', cari);
-    $('[data-results]', el).addEventListener('click', e => { const b = e.target.closest('.res'); if (b) pilih($('[data-results]', el)._data[+b.dataset.i]); });
-    $('[data-reset]', el).addEventListener('click', reset);
+    $('[data-results]', el).addEventListener('click', e => { const b = e.target.closest('.res'); if (b) pilihPasien($('[data-results]', el)._data[+b.dataset.i]); });
+    $('[data-reset]', el).addEventListener('click', () => { resetForm(); this.lepas(el); });
     $('[data-poli]', el).addEventListener('click', e => {
       const b = e.target.closest('.poli-btn'); if (!b) return;
-      st.poli = b.dataset.poli; $$('.poli-btn', el).forEach(x => x.classList.toggle('on', x === b)); setDokter();
+      const on = b.classList.contains('on'); st.poli = on ? '' : b.dataset.poli; $$('.poli-btn', el).forEach(x => x.classList.toggle('on', x === b && !on));
+      if (!st.sel) { setDokter(st.poli); const p = (App.boot.poli || []).find(x => x.kode === st.poli); if (p) this.setTujuanDefault(el, p.alur); }
+      this.ubahTombol(el);
     });
+    $('[data-tujuan]', el).addEventListener('change', cekTujuan);
     q('tanpaNik').addEventListener('change', () => { q('NIK').disabled = q('tanpaNik').checked; if (q('tanpaNik').checked) q('NIK').value = ''; });
     $('[data-refresh]', el).addEventListener('click', () => this.load(el, true));
     $('[data-fpoli]', el).addEventListener('change', () => this.renderTable(el));
     $('[data-ftahap]', el).addEventListener('change', () => this.renderTable(el));
     $('[data-submit]', el).addEventListener('click', e => busy(e.currentTarget, () => this.submit(el)));
-    $('[data-table]', el).addEventListener('click', e => this.aksiTabel(el, e));
-    setDokter();
+    $('[data-ambil]', el).addEventListener('click', e => busy(e.currentTarget, () => this.ambil(el)));
+    $('[data-lq]', el).addEventListener('click', e => this.aksiTiket(el, e));
+    $('[data-table]', el).addEventListener('click', e => { const b = e.target.closest('[data-act=kartu]'); if (b) cetakDokumen(b, { jenis: 'kartu_berobat', no_rm: b.dataset.rm }); });
+    setDokter(''); cekTujuan();
   },
-  show(el) { this.load(el, false); Poll.set('pendaftaran', () => this.load(el, true, true), 15000, 60000); },
+  show(el) { this.load(el, false); Poll.set('pendaftaran', () => this.load(el, true, true), 10000, 45000); },
+  setTujuanDefault(el, alur) { const v = alur === 'Langsung' ? 'Dokter' : 'Perawat'; $$('[name="tujuan"]', el).forEach(r => { r.checked = r.value === v; }); el._cekTujuan(); },
+  ubahTombol(el) {
+    const st = el._st, dok = ($$('[name="tujuan"]', el).find(r => r.checked) || {}).value === 'Dokter';
+    const t = $('[data-submit-t]', el); if (!t) return;
+    t.textContent = (st.sel ? 'Simpan & Teruskan ' : (st.poli ? 'Daftarkan (tanpa tiket) & Teruskan ' : 'Simpan & Teruskan ')) + 'ke ' + (dok ? 'Pemeriksa' : 'Perawat');
+  },
+  lepas(el) {
+    const st = el._st; st.sel = ''; st.selRow = null; $('[data-melayani]', el).hidden = true;
+    $('[data-mode]', el).textContent = 'Pilih nomor dari antrean loket (tombol “Layani”).'; this.renderLq(el); this.ubahTombol(el);
+  },
   async load(el, force, silent) {
-    await swr('antrian:semua', 'antrianList', {}, d => { el._st.rows = d.rows; el._st.stat = d.stat; this.render(el); }, { fresh: 15000, force, silent, onError: r => { $('[data-table]', el).innerHTML = retryBox(r.message); } });
+    await swr('antrian:semua', 'antrianList', {}, d => { el._st.rows = d.rows; el._st.stat = d.stat; this.render(el); }, { fresh: 8000, force, silent, onError: r => { $('[data-table]', el).innerHTML = retryBox(r.message); } });
   },
   render(el) {
-    const s = el._st.stat || { total: 0, menunggu: 0, dilayani: 0, selesai: 0 };
-    $('[data-kpis]', el).innerHTML = kpiTile('Total Antrian Hari Ini', s.total, '<span class="trend">Satu nomor / pasien</span>', 'badge', 'teal') +
-      kpiTile('Sedang Dilayani', s.dilayani, 'Dipanggil / diperiksa', 'stethoscope', 'cyan') + kpiTile('Menunggu', s.menunggu, 'Belum dipanggil', 'hourglass_top', 'indigo') + kpiTile('Selesai Berobat', s.selesai, 'Kunjungan tuntas', 'check_circle', 'green');
-    const cnt = s.perPoli || {};
+    const s = el._st.stat || { total: 0, menunggu: 0, dilayani: 0, selesai: 0 }, rows = el._st.rows || [];
+    const lq = rows.filter(r => r.tahap === 'Loket');
+    $('[data-kpis]', el).innerHTML = kpiTile('Menunggu di Loket', lq.filter(r => r.status === 'Menunggu' || r.status === 'Dilewati').length, 'Belum dipanggil', 'hourglass_top', 'amber') +
+      kpiTile('Sedang Dilayani', lq.filter(r => r.status === 'Dipanggil' || r.status === 'Diproses').length, 'Di loket pendaftaran', 'how_to_reg', 'cyan') + kpiTile('Total Antrian Hari Ini', s.total, 'Satu nomor / pasien', 'badge', 'teal') + kpiTile('Selesai Berobat', s.selesai, 'Kunjungan tuntas', 'check_circle', 'green');
+    const cnt = {}; lq.forEach(r => { if (r.status === 'Menunggu' || r.status === 'Dilewati') cnt[r.poli] = (cnt[r.poli] || 0) + 1; });
     $$('[data-cnt]', el).forEach(n => { n.textContent = cnt[n.dataset.cnt] || 0; });
-    this.renderTable(el);
+    if (el._st.sel && !lq.some(r => r.id === el._st.sel)) this.lepas(el);          // nomor sudah tidak di loket (dibatalkan / diproses petugas lain)
+    this.renderLq(el); this.renderTable(el);
+  },
+  renderLq(el) {
+    const st = el._st, lq = (st.rows || []).filter(r => r.tahap === 'Loket');
+    $('[data-lq]', el).innerHTML = lq.length ? lq.map(r => '<div class="lq acc-' + accentOf(r) + (r.id === st.sel ? ' sel' : '') + '"><b class="lq-no">' + esc(r.no) + '</b><div class="lq-m"><b>' + esc(r.poliNama) + '</b>' +
+      '<small>' + esc(fmtJam(r.waktuDaftar)) + ' • ' + (r.sumber === 'KIOS' ? 'Kios' : 'Petugas') + ' • ' + (r.tiket ? '<i>belum didaftarkan</i>' : esc(r.nama)) + '</small>' +
+      '<span class="rq-tags">' + statusBadge(r.status) + (r.prioritas ? badge('Prioritas', 'err', 'priority_high') : '') + '</span></div>' +
+      '<div class="acts"><button class="btn btn-amber btn-sm" data-a="panggil" data-id="' + esc(r.id) + '">' + ic('volume_up') + (r.ke > 0 ? 'Ulang' : 'Panggil') + '</button>' +
+      '<button class="btn btn-primary btn-sm" data-a="layani" data-id="' + esc(r.id) + '">' + ic('how_to_reg') + 'Layani</button>' +
+      '<button class="icon-btn" data-a="lewati" data-id="' + esc(r.id) + '" title="Lewati (tetap bisa dipanggil lagi)" aria-label="Lewati">' + ic('skip_next') + '</button>' +
+      '<button class="icon-btn" data-a="batal" data-id="' + esc(r.id) + '" title="Tidak hadir / batalkan" aria-label="Batalkan">' + ic('cancel') + '</button></div></div>').join('') : emptyBox('confirmation_number', 'Tidak ada antrean di loket', 'Nomor yang diambil pasien di kios akan muncul di sini.');
   },
   renderTable(el) {
     const fp = $('[data-fpoli]', el).value, ft = $('[data-ftahap]', el).value;
     const rows = (el._st.rows || []).filter(r => (!fp || r.poli === fp) && (!ft || r.tahap === ft));
     const box = $('[data-table]', el);
-    if (!rows.length) { box.innerHTML = emptyBox('inbox', 'Belum ada antrian', 'Pasien yang didaftarkan akan muncul di sini.'); return; }
-    box.innerHTML = '<table class="tbl"><thead><tr><th>No.</th><th>Waktu</th><th>Pasien</th><th>Poli & Dokter</th><th>Tahap</th><th>Status</th><th class="r">Aksi</th></tr></thead><tbody>' + rows.map(r => {
-      const act = [];
-      if (r.tahap === 'Loket') {
-        act.push('<button class="btn btn-amber btn-sm" data-act="panggil" data-id="' + esc(r.id) + '">' + ic('volume_up') + (r.ke > 0 ? 'Panggil Ulang' : 'Panggil') + '</button>');
-        act.push('<button class="btn btn-primary btn-sm" data-act="lanjut" data-id="' + esc(r.id) + '">' + ic('arrow_forward') + 'Ke Perawat</button>');
-        act.push('<button class="icon-btn" data-act="lewati" data-id="' + esc(r.id) + '" title="Lewati (tetap bisa dipanggil lagi)" aria-label="Lewati">' + ic('skip_next') + '</button>');
-      }
-      act.push('<button class="icon-btn" data-act="kartu" data-rm="' + esc(r.rm) + '" title="Cetak kartu berobat (PDF)" aria-label="Cetak kartu berobat">' + ic('print') + '</button>');
-      return '<tr class="acc-' + accentOf(r) + '"><td><b class="no">' + esc(r.no) + '</b></td><td>' + esc(fmtJam(r.waktuDaftar)) + '</td>' +
-        '<td><b>' + esc(r.nama) + '</b><small>' + esc(r.rm) + ' • ' + esc(umurTeks(r.tgl_lahir)) + ' (' + esc(r.jk) + ') ' + badge(r.penjamin || 'Umum', 'info') + '</small>' + (r.alergi ? '<small>' + alergiChip(r.alergi) + '</small>' : '') + '</td>' +
-        '<td>' + esc(r.poliNama) + '<small>' + esc(r.dokter || '—') + '</small></td><td>' + badge(TAHAP_LABEL[r.tahap], r.tahap === 'Selesai' ? 'ok' : 'ai') + '</td><td>' + statusBadge(r.status) + '</td><td class="r"><div class="acts">' + act.join('') + '</div></td></tr>';
-    }).join('') + '</tbody></table>';
+    if (!rows.length) { box.innerHTML = emptyBox('inbox', 'Belum ada antrian', 'Pasien yang mengambil nomor akan muncul di sini.'); return; }
+    box.innerHTML = '<table class="tbl"><thead><tr><th>No.</th><th>Waktu</th><th>Pasien</th><th>Poli & Pemeriksa</th><th>Tahap</th><th>Status</th><th class="r">Cetak</th></tr></thead><tbody>' + rows.map(r =>
+      '<tr class="acc-' + accentOf(r) + '"><td><b class="no">' + esc(r.no) + '</b></td><td>' + esc(fmtJam(r.waktuDaftar)) + '</td>' +
+      '<td>' + (r.tiket ? '<span class="muted">Belum didaftarkan</span>' : '<b>' + esc(r.nama) + '</b><small>' + esc(r.rm) + ' • ' + esc(umurTeks(r.tgl_lahir)) + ' (' + esc(r.jk) + ') ' + badge(r.penjamin || 'Umum', 'info') + '</small>' + (r.alergi ? '<small>' + alergiChip(r.alergi) + '</small>' : '')) + '</td>' +
+      '<td>' + esc(r.poliNama) + '<small>' + esc(r.dokter || '—') + '</small></td><td>' + badge(TAHAP_LABEL[r.tahap], r.tahap === 'Selesai' ? 'ok' : 'ai') + '</td><td>' + statusBadge(r.status) + '</td>' +
+      '<td class="r">' + (r.rm ? '<button class="icon-btn" data-act="kartu" data-rm="' + esc(r.rm) + '" title="Cetak kartu berobat (PDF)" aria-label="Cetak kartu berobat">' + ic('print') + '</button>' : '') + '</td></tr>').join('') + '</tbody></table>';
   },
-  async aksiTabel(el, e) {
-    const b = e.target.closest('[data-act]'); if (!b) return;
-    const act = b.dataset.act;
-    if (act === 'kartu') return cetakDokumen(b, { jenis: 'kartu_berobat', no_rm: b.dataset.rm });
+  async aksiTiket(el, e) {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const act = b.dataset.a, id = b.dataset.id, st = el._st, row = (st.rows || []).find(r => r.id === id);
+    if (act === 'layani') return this.layani(el, row);
     await busy(b, async () => {
-      const r = await api(act === 'panggil' ? 'panggil' : act === 'lewati' ? 'lewati' : 'lanjutLoket', { id: b.dataset.id });
+      if (act === 'batal') { if (!(await confirmDlg('Batalkan nomor ' + row.no + ' (pasien tidak hadir / salah ambil)? Nomor tidak bisa dipakai lagi.', 'Batalkan nomor', true))) return; }
+      const r = await api(act === 'panggil' ? 'panggil' : act === 'lewati' ? 'lewati' : 'batalTiket', { id });
       if (!r.success) return toast(r.message, 'err');
-      toast(r.message || (act === 'panggil' ? 'Nomor ' + r.data.no + ' dipanggil.' : 'Berhasil.'));
-      clearDataCache(); this.load(el, true, true);
+      toast(r.message || ('Nomor ' + r.data.no + ' dipanggil.')); clearDataCache(); this.load(el, true, true);
     });
+  },
+  async layani(el, row) {
+    const st = el._st, q = n => $('[name="' + n + '"]', el);
+    el._reset(); st.sel = row.id; st.selRow = row; st.poli = ''; $$('.poli-btn', el).forEach(x => x.classList.remove('on'));
+    el._setDokter(row.poli);
+    const p = (App.boot.poli || []).find(x => x.kode === row.poli); this.setTujuanDefault(el, p ? p.alur : 'Perawat');
+    const m = $('[data-melayani]', el); m.hidden = false; m.innerHTML = ic('how_to_reg') + '<div><b>Melayani nomor ' + esc(row.no) + ' — ' + esc(row.poliNama) + '</b><span>' + (row.tiket ? 'Isi data pasien di bawah, atau cari pasien lama.' : 'Data pasien sudah terisi. Pilih tujuan lalu teruskan.') + '</span></div>';
+    $('[data-mode]', el).textContent = 'Melayani ' + row.no + '. Pasien baru: isi formulir. Pasien lama: cari di atas.';
+    if (row.prioritas) q('prioritas').checked = true;
+    if (row.dokter) { const o = $$('[name="dokter"] option', el).find(x => x.textContent.indexOf(row.dokter) > -1); if (o) o.selected = true; }
+    if (!row.tiket && row.rm) {                                    // data lama: sudah terdaftar tetapi masih di loket
+      st.sudahDaftar = true; q('keluhan').value = row.keluhan || '';
+      const r = await api('cariPasien', { q: row.rm }); if (r.success && r.data[0]) el._pilihPasien(r.data[0]);
+    }
+    this.ubahTombol(el);
+    if (row.status === 'Dipanggil') api('mulai', { id: row.id }).then(() => clearDataCache());
+    m.scrollIntoView({ behavior: 'smooth', block: 'center' }); this.renderLq(el);
+  },
+  async ambil(el) {
+    const st = el._st;
+    if (!st.poli) return toast('Pilih poli terlebih dulu.', 'warn');
+    const r = await api('ambilNomorStaf', { poli: st.poli, prioritas: $('[name="prioritas"]', el).checked && !st.sel });
+    if (!r.success) return toast(r.message, 'err');
+    toast(r.message);
+    $('[data-kartu]', el).innerHTML = '<div class="kartu-wrap">' + tiketKartu(r.data) + '<div class="acts"><button class="btn btn-ghost" data-print>' + ic('print') + 'Cetak Nomor</button></div></div>';
+    $('[data-print]', el).onclick = () => cetakHtml($('#kartu-print', el).outerHTML);
+    clearDataCache(); this.load(el, true, true);
   },
   async submit(el) {
     const st = el._st, q = n => $('[name="' + n + '"]', el), errBox = $('[data-err]', el);
     errBox.hidden = true;
-    const fail = m => { errBox.textContent = m; errBox.hidden = false; errBox.scrollIntoView({ block: 'nearest' }); };
-    if (!st.poli) return fail('Pilih poli tujuan terlebih dulu.');
+    const gagal = m => { errBox.textContent = m; errBox.hidden = false; errBox.scrollIntoView({ block: 'nearest' }); };
+    const tujuan = ($$('[name="tujuan"]', el).find(r => r.checked) || {}).value || 'Perawat';
+    if (!st.sel && !st.poli) return gagal('Pilih nomor dari antrean loket (tombol “Layani”), atau pilih poli untuk pasien tanpa tiket.');
+    if (st.sel && st.sudahDaftar) {
+      const r0 = await api('lanjutLoket', { id: st.sel, tujuan }); if (!r0.success) return gagal(r0.message);
+      toast(r0.message); el._reset(); this.lepas(el); clearDataCache(); return this.load(el, true, true);
+    }
     const jk = ($$('[name="JK"]', el).find(r => r.checked) || {}).value || '';
     const pasien = { NIK: q('NIK').value.trim(), Nama: q('Nama').value.trim(), Tgl_Lahir: q('Tgl_Lahir').value, JK: jk, No_HP: q('No_HP').value.trim(), Alergi: q('Alergi').value.trim(), Alamat: q('Alamat').value.trim(), tanpaNik: q('tanpaNik').checked };
     if (!st.pasien) {
-      if (!pasien.Nama || !pasien.Tgl_Lahir || !jk || !pasien.No_HP) return fail('Nama, tanggal lahir, jenis kelamin, dan nomor HP wajib diisi.');
-      if (!pasien.tanpaNik && !/^\d{16}$/.test(pasien.NIK)) return fail('NIK harus 16 digit angka (atau centang "Belum punya NIK").');
+      if (!pasien.Nama || !pasien.Tgl_Lahir || !jk || !pasien.No_HP) return gagal('Nama, tanggal lahir, jenis kelamin, dan nomor HP wajib diisi.');
+      if (!pasien.tanpaNik && !/^\d{16}$/.test(pasien.NIK)) return gagal('NIK harus 16 digit angka (atau centang "Belum punya NIK").');
     }
-    const r = await api('daftar', { poli: st.poli, dokter: q('dokter').value, penjamin: q('penjamin').value, keluhan: q('keluhan').value.trim(), prioritas: q('prioritas').checked, no_rm: st.pasien ? st.pasien.no_rm : '', pasien: pasien });
-    if (!r.success) { if (r.data && r.data.code === 'NIK_DUPLIKAT') fail(r.message + ' Cari pasien tersebut lalu daftarkan sebagai pasien lama.'); else fail(r.message); return; }
-    const k = r.data;
-    toast(r.message);
-    $('[data-kartu]', el).innerHTML = '<section class="card kartu-wrap"><div class="kartu-antrian" id="kartu-print"><div class="kartu-top"><span class="badge b-ok">' + ic('print') + 'Kartu antrian siap cetak</span><small>' + esc(fmtTgl(k.waktu)) + ' ' + esc(fmtJam(k.waktu)) + ' WIB</small></div>' +
-      '<div class="kartu-poli">' + esc(k.poli) + '</div><div class="kartu-no">' + esc(k.no_antrian) + '</div>' +
-      '<dl><dt>Nama Pasien</dt><dd>' + esc(k.pasien.nama) + '</dd><dt>No. RM</dt><dd>' + esc(k.no_rm) + '</dd><dt>Dokter</dt><dd>' + esc(k.dokter || '—') + '</dd><dt>Penjamin</dt><dd>' + esc(k.penjamin) + '</dd></dl>' +
-      '<p class="kartu-note">Satu nomor ini berlaku sampai obat diterima. Perhatikan layar antrian.</p></div>' +
-      '<div class="acts"><button class="btn btn-ghost" data-print>' + ic('print') + 'Cetak Kartu Antrian</button><button class="btn btn-ghost" data-pdf="' + esc(k.no_rm) + '">' + ic('badge') + 'PDF Kartu Berobat</button></div></section>';
-    $('[data-print]', el).onclick = () => { const a = $('#print-area'); a.innerHTML = $('#kartu-print', el).outerHTML; document.body.classList.add('printing'); window.print(); setTimeout(() => document.body.classList.remove('printing'), 500); };
-    $('[data-pdf]', el).onclick = e => cetakDokumen(e.currentTarget, { jenis: 'kartu_berobat', no_rm: e.currentTarget.dataset.pdf });
-    el._reset(); $('[name="q"]', el).value = ''; st.poli = ''; $$('.poli-btn', el).forEach(x => x.classList.remove('on')); el._setDokter();
+    const keluhan = q('keluhan').value.trim();
+    if (tujuan === 'Dokter') {
+      if (!keluhan) return gagal('Keluhan utama wajib diisi bila pasien langsung dikirim ke pemeriksa.');
+      if (!pasien.Alergi && !q('tanpaAlergi').checked) return gagal('Isi riwayat alergi atau centang “Tidak ada alergi”.');
+    }
+    const payload = { tujuan, keluhan, penjamin: q('penjamin').value, dokter: q('dokter').value, prioritas: q('prioritas').checked, tanpaAlergi: q('tanpaAlergi').checked, no_rm: st.pasien ? st.pasien.no_rm : '', pasien };
+    const r = st.sel ? await api('layaniLoket', Object.assign({ id: st.sel }, payload)) : await api('daftar', Object.assign({ poli: st.poli }, payload));
+    if (!r.success) { gagal(r.code === 'NIK_DUPLIKAT' || (r.data && r.data.code === 'NIK_DUPLIKAT') ? r.message + ' Cari pasien tersebut lalu daftarkan sebagai pasien lama.' : r.message); return; }
+    toast(r.message, 'ok', 4500);
+    el._reset(); $('[name="q"]', el).value = ''; this.lepas(el); st.poli = ''; $$('.poli-btn', el).forEach(x => x.classList.remove('on')); el._setDokter('');
     clearDataCache(); this.load(el, true, true);
   }
 });
@@ -279,6 +341,7 @@ registerPage('perawat', {
     this.flags(el);
   },
   flags(el) {
+    if (!el._st.data) return;
     const box = $('[data-detail]', el), g = k => { const i = $('[data-ttv="' + k + '"]', box); return i ? i.value.trim().replace(',', '.') : ''; };
     const anak = umurTahun(el._st.data.pasien.tgl_lahir) < 12;
     const set = (key, f, note) => { const fl = $('[data-fl="' + key + '"]', box), tile = fl && fl.closest('.tile'); if (!fl) return; fl.innerHTML = f ? badge(f[0], f[1]) : ''; tile.classList.toggle('bad', !!f && f[1] === 'err'); $('[data-note="' + key + '"]', box).textContent = note || ''; };

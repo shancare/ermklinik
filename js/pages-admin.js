@@ -44,7 +44,7 @@ async function refreshBoot() {
    DASHBOARD
    ============================================================ */
 registerPage('dashboard', {
-  title: 'Dashboard & Statistik', icon: 'dashboard', roles: ['DOKTER'],
+  title: 'Dashboard & Statistik', icon: 'dashboard', roles: ['DOKTER', 'BIDAN'],
   template() {
     return '<div class="page-h"><div><span class="badge b-ok">' + ic('bolt') + 'Laporan hampir real-time</span><h1>Statistik & Analitik</h1><p>Ikhtisar kunjungan, mutu layanan, dan persediaan obat.</p></div>' +
       '<div class="acts"><div class="seg" data-range><button class="on" data-r="hari">Hari Ini</button><button data-r="7">7 Hari</button><button data-r="bulan">Bulan Ini</button><button data-r="kustom">Kustom</button></div>' +
@@ -78,7 +78,7 @@ registerPage('dashboard', {
     if (!total) $('[data-chart]', el).innerHTML = emptyBox('show_chart', 'Belum ada kunjungan pada rentang ini'); else lineChart($('[data-chart]', el), d.trend.labels, d.trend.series);
     const mx = d.icd.length ? d.icd[0].jumlah : 1;
     $('[data-icd]', el).innerHTML = d.icd.length ? '<ol class="bars">' + d.icd.map((x, i) => '<li><div class="bar-h"><span>' + (i + 1) + '. ' + esc(x.nama) + ' <small>(' + esc(x.kode || '—') + ')</small></span><b>' + x.jumlah + ' <small>(' + x.persen + '%)</small></b></div><div class="bar"><i style="width:' + Math.max(4, x.jumlah / mx * 100) + '%;background:' + CHART_COLORS[i % 4] + '"></i></div></li>').join('') + '</ol>' : emptyBox('leaderboard', 'Belum ada diagnosis pada rentang ini');
-    const sc = $('[data-stokcard]', el); sc.hidden = App.user.peran === 'DOKTER';
+    const sc = $('[data-stokcard]', el); sc.hidden = ['DOKTER', 'BIDAN'].indexOf(App.user.peran) > -1;
     $('[data-stok]', el).innerHTML = d.stokKritis.length ? '<table class="tbl"><thead><tr><th>Obat</th><th>Kategori</th><th>Batch</th><th class="r">Sisa</th><th class="r">Batas Min</th><th>ED</th><th>Status</th></tr></thead><tbody>' + d.stokKritis.map(o => '<tr><td><b>' + esc(o.nama) + '</b></td><td>' + badge(o.kategori || '—', 'info') + '</td><td class="mono">' + esc(o.batch || '—') + '</td><td class="r"><b class="txt-err">' + nf(o.stok) + '</b> ' + esc(o.satuan) + '</td><td class="r">' + nf(o.batasMin) + '</td><td>' + esc(o.exp ? fmtTgl(o.exp) : '—') + '</td><td>' + badge(o.status, o.status.indexOf('Kritis') === 0 ? 'err' : 'warn') + '</td></tr>').join('') + '</tbody></table>' : emptyBox('verified', 'Semua stok aman', 'Tidak ada obat di bawah batas minimum.');
   },
   async ekspor(el, btn) {
@@ -98,7 +98,7 @@ registerPage('dashboard', {
 /* ============================================================
    LAYAR ANTRIAN TV (pengaturan per TV)
    ============================================================ */
-const AREA_OPT = [['Loket', 'Loket Pendaftaran'], ['Perawat', 'Triase & Perawat'], ['Dokter', 'Poli & Dokter'], ['Lab', 'Laboratorium'], ['Farmasi', 'Farmasi & Apotek']];
+const AREA_OPT = [['Loket', 'Loket Pendaftaran'], ['Perawat', 'Triase & Perawat'], ['Dokter', 'Poli & Dokter/Bidan'], ['Lab', 'Laboratorium'], ['Farmasi', 'Farmasi & Apotek']];
 function tvUrl(id) { return location.origin + location.pathname.replace(/index\.html$/, '') + '?layar=' + encodeURIComponent(id); }
 registerPage('layar', {
   title: 'Layar Antrian TV', icon: 'tv', roles: [],
@@ -165,19 +165,19 @@ registerPage('master', {
   },
   show(el) { this.renderPoli(el); },
   renderPoli(el) {
-    $('[data-poli]', el).innerHTML = '<table class="tbl"><thead><tr><th>Kode</th><th>Nama Poli</th><th>Awalan</th><th>Ruang</th><th class="r">Aksi</th></tr></thead><tbody>' + (App.boot.poli || []).map(p => '<tr><td class="mono">' + esc(p.kode) + '</td><td><b>' + esc(p.nama) + '</b></td><td><span class="badge b-ai">' + esc(p.prefix) + '</span></td><td>' + esc(p.ruang) + '</td><td class="r"><div class="acts"><button class="icon-btn" data-edit="' + esc(p.kode) + '" aria-label="Ubah">' + ic('edit') + '</button><button class="icon-btn" data-off="' + esc(p.kode) + '" aria-label="Nonaktifkan" title="Nonaktifkan">' + ic('block') + '</button></div></td></tr>').join('') + '</tbody></table>';
+    $('[data-poli]', el).innerHTML = '<table class="tbl"><thead><tr><th>Kode</th><th>Nama Poli</th><th>Awalan</th><th>Ruang</th><th>Setelah loket</th><th class="r">Aksi</th></tr></thead><tbody>' + (App.boot.poli || []).map(p => '<tr><td class="mono">' + esc(p.kode) + '</td><td><b>' + esc(p.nama) + '</b></td><td><span class="badge b-ai">' + esc(p.prefix) + '</span></td><td>' + esc(p.ruang) + '</td><td>' + (p.alur === 'Langsung' ? badge('Langsung ke pemeriksa', 'ai') : badge('Via perawat', 'mut')) + '</td><td class="r"><div class="acts"><button class="icon-btn" data-edit="' + esc(p.kode) + '" aria-label="Ubah">' + ic('edit') + '</button><button class="icon-btn" data-off="' + esc(p.kode) + '" aria-label="Nonaktifkan" title="Nonaktifkan">' + ic('block') + '</button></div></td></tr>').join('') + '</tbody></table>';
   },
   async nonaktif(el, kode) {
     const p = App.boot.poli.find(x => x.kode === kode);
     if (!(await confirmDlg('Nonaktifkan “' + p.nama + '”? Poli tidak bisa dipilih lagi saat pendaftaran (data lama tetap aman).', 'Nonaktifkan', true))) return;
-    const r = await api('poliSimpan', { kode: p.kode, nama: p.nama, prefix: p.prefix, ruang: p.ruang, aktif: 'Tidak' });
+    const r = await api('poliSimpan', { kode: p.kode, nama: p.nama, prefix: p.prefix, ruang: p.ruang, alur: p.alur, aktif: 'Tidak' });
     if (!r.success) return toast(r.message, 'err'); toast('Poli dinonaktifkan.'); await refreshBoot(); this.renderPoli(el);
   },
   formPoli(el, p) {
-    p = p || { kode: '', nama: '', prefix: '', ruang: '' };
-    modal({ title: p.kode ? 'Ubah Poli' : 'Tambah Poli', body: '<div class="form-grid"><div class="field"><label>Kode *</label><input name="kode" value="' + esc(p.kode) + '"' + (p.kode ? ' readonly' : '') + ' placeholder="MATA" maxlength="10"></div><div class="field"><label>Awalan nomor (1 huruf) *</label><input name="prefix" value="' + esc(p.prefix) + '" maxlength="1" placeholder="E"></div><div class="field span2"><label>Nama poli *</label><input name="nama" value="' + esc(p.nama) + '" placeholder="Poli Mata"></div><div class="field span2"><label>Ruang</label><input name="ruang" value="' + esc(p.ruang) + '" placeholder="Ruang 5"></div></div><p class="muted">Untuk mengaktifkan kembali poli yang dinonaktifkan, simpan ulang dengan kode yang sama.</p>',
+    p = p || { kode: '', nama: '', prefix: '', ruang: '', alur: 'Perawat' };
+    modal({ title: p.kode ? 'Ubah Poli' : 'Tambah Poli', body: '<div class="form-grid"><div class="field"><label>Kode *</label><input name="kode" value="' + esc(p.kode) + '"' + (p.kode ? ' readonly' : '') + ' placeholder="MATA" maxlength="10"></div><div class="field"><label>Awalan nomor (1 huruf) *</label><input name="prefix" value="' + esc(p.prefix) + '" maxlength="1" placeholder="E"></div><div class="field span2"><label>Nama poli *</label><input name="nama" value="' + esc(p.nama) + '" placeholder="Poli Mata"></div><div class="field span2"><label>Ruang</label><input name="ruang" value="' + esc(p.ruang) + '" placeholder="Ruang 5"></div><div class="field span2"><label>Alur bawaan setelah loket</label><select name="alur"><option value="Perawat"' + (p.alur !== 'Langsung' ? ' selected' : '') + '>Via perawat (TTV & triase dulu)</option><option value="Langsung"' + (p.alur === 'Langsung' ? ' selected' : '') + '>Langsung ke dokter / bidan</option></select><small class="muted">Hanya pilihan awal — petugas loket tetap bisa mengubahnya untuk tiap pasien.</small></div></div><p class="muted">Untuk mengaktifkan kembali poli yang dinonaktifkan, simpan ulang dengan kode yang sama.</p>',
       actions: [{ label: 'Batal' }, { label: 'Simpan', cls: 'btn-primary', icon: 'save', close: false, onClick: async m => {
-        const g = n => $('[name="' + n + '"]', m).value; const r = await api('poliSimpan', { kode: g('kode'), nama: g('nama'), prefix: g('prefix'), ruang: g('ruang'), aktif: 'Ya' });
+        const g = n => $('[name="' + n + '"]', m).value; const r = await api('poliSimpan', { kode: g('kode'), nama: g('nama'), prefix: g('prefix'), ruang: g('ruang'), alur: g('alur'), aktif: 'Ya' });
         if (!r.success) { toast(r.message, 'err'); return false; } toast(r.message); closeModal(); await refreshBoot(); this.renderPoli(el); } }] });
   },
   async loadLab(el) {
@@ -204,7 +204,7 @@ registerPage('master', {
 /* ============================================================
    PENGGUNA
    ============================================================ */
-const PERAN_LABEL = { ADMIN: 'Admin', LOKET: 'Petugas Loket', PERAWAT: 'Perawat', DOKTER: 'Dokter', LAB: 'Petugas Laboratorium', FARMASI: 'Apoteker / Farmasi' };
+const PERAN_LABEL = { ADMIN: 'Admin', LOKET: 'Petugas Loket', PERAWAT: 'Perawat', DOKTER: 'Dokter', BIDAN: 'Bidan', LAB: 'Petugas Laboratorium', FARMASI: 'Apoteker / Farmasi' };
 registerPage('pengguna', {
   title: 'Manajemen Pengguna', icon: 'manage_accounts', roles: [],
   template() { return '<div class="page-h"><div><h1>Manajemen Pengguna</h1><p>Akun dan hak akses tiap peran. Nonaktifkan akun yang tidak dipakai lagi.</p></div><button class="btn btn-primary" data-add>' + ic('person_add') + 'Tambah Pengguna</button></div><section class="card"><div class="table-wrap" data-list>' + skeleton(3) + '</div></section>'; },
@@ -223,9 +223,9 @@ registerPage('pengguna', {
     modal({ title: baru ? 'Tambah Pengguna' : 'Ubah Pengguna', body:
       '<div class="form-grid"><div class="field"><label>Username *</label><input name="username" value="' + esc(u.username) + '"' + (baru ? '' : ' readonly') + ' placeholder="huruf kecil, tanpa spasi" autocapitalize="none"></div><div class="field"><label>Nama lengkap *</label><input name="nama" value="' + esc(u.nama) + '"></div>' +
       '<div class="field"><label>Peran *</label><select name="peran">' + Object.keys(PERAN_LABEL).map(k => '<option value="' + k + '"' + (u.peran === k ? ' selected' : '') + '>' + PERAN_LABEL[k] + '</option>').join('') + '</select></div>' +
-      '<div class="field"><label>Poli (untuk dokter)</label><select name="poli"><option value="">—</option>' + (App.boot.poli || []).map(p => '<option value="' + esc(p.kode) + '"' + (u.poli === p.kode ? ' selected' : '') + '>' + esc(p.nama) + '</option>').join('') + '</select></div>' +
+      '<div class="field"><label>Poli (untuk dokter / bidan)</label><select name="poli"><option value="">—</option>' + (App.boot.poli || []).map(p => '<option value="' + esc(p.kode) + '"' + (u.poli === p.kode ? ' selected' : '') + '>' + esc(p.nama) + '</option>').join('') + '</select></div>' +
       '<div class="field"><label>Status</label><select name="aktif"><option value="Ya"' + (u.aktif === 'Ya' ? ' selected' : '') + '>Aktif</option><option value="Tidak"' + (u.aktif === 'Tidak' ? ' selected' : '') + '>Nonaktif</option></select></div>' +
-      '<div class="field"><label>' + (baru ? 'Password awal *' : 'Reset password (kosongkan bila tidak diubah)') + '</label><input name="password" type="password" autocomplete="new-password" placeholder="min. 6 karakter"></div></div><p class="muted">Dokter dengan poli terisi hanya melihat antrian poli tersebut.</p>',
+      '<div class="field"><label>' + (baru ? 'Password awal *' : 'Reset password (kosongkan bila tidak diubah)') + '</label><input name="password" type="password" autocomplete="new-password" placeholder="min. 6 karakter"></div></div><p class="muted">Dokter/bidan dengan poli terisi hanya melihat antrian poli tersebut. Bidan memakai halaman pemeriksaan yang sama dengan dokter (SOAP, resep, order lab).</p>',
       actions: [{ label: 'Batal' }, { label: 'Simpan', cls: 'btn-primary', icon: 'save', close: false, onClick: async m => {
         const g = n => $('[name="' + n + '"]', m).value; const r = await api('userSimpan', { username: g('username'), nama: g('nama'), peran: g('peran'), poli: g('poli'), aktif: g('aktif'), password: g('password') });
         if (!r.success) { toast(r.message, 'err'); return false; } toast(r.message); closeModal(); await refreshBoot(); this.load(el); } }] });
@@ -239,6 +239,7 @@ registerPage('pengaturan', {
   title: 'Pengaturan', icon: 'settings', roles: [],
   template() {
     return '<div class="page-h"><div><h1>Pengaturan Klinik</h1><p>Identitas klinik untuk kop dokumen & layar TV.</p></div></div><section class="card"><div data-form>' + skeleton(3) + '</div></section>' +
+      '<section class="card"><div class="card-h">' + ic('confirmation_number') + '<div><h2>Kios Ambil Nomor Antrian</h2><p>Halaman layar sentuh untuk pasien (tablet / PC di dekat pintu masuk)</p></div></div><div data-kios>' + skeleton(1) + '</div></section>' +
       '<section class="card"><div class="card-h">' + ic('speed') + '<div><h2>Diagnostik kecepatan</h2><p>Waktu respons server pada sesi ini (untuk menelusuri masalah lambat)</p></div><button class="btn btn-ghost btn-sm" data-perf>' + ic('refresh') + 'Muat</button></div><div data-perfout class="muted">Klik “Muat”.</div></section>';
   },
   init(el) {
@@ -248,11 +249,27 @@ registerPage('pengaturan', {
       $('[data-perfout]', el).innerHTML = '<table class="tbl sm"><thead><tr><th>Aksi</th><th class="r">Panggilan</th><th class="r">Total (ms)</th><th class="r">Server (ms)</th><th class="r">Jaringan (ms)</th></tr></thead><tbody>' + Object.keys(by).map(k => '<tr><td>' + esc(k) + '</td><td class="r">' + by[k].length + '</td><td class="r">' + avg(by[k], 'total') + '</td><td class="r">' + avg(by[k], 'server') + '</td><td class="r">' + avg(by[k], 'net') + '</td></tr>').join('') + '</tbody></table>';
     });
   },
+  async muatKios(el) {
+    const box = $('[data-kios]', el), r = await api('kiosInfo');
+    if (!r.success) { box.innerHTML = retryBox(r.message); return; }
+    const base = location.origin + location.pathname.replace(/index\.html$/, ''), url = base + '?kiosk=' + r.data.kode, urlCetak = url + '&cetak=1';
+    box.innerHTML = '<div class="field"><label>Tautan kios</label><input readonly value="' + esc(url) + '" onfocus="this.select()"></div>' +
+      '<p class="muted">Buka tautan ini di tablet/PC kios lalu tekan F11 (layar penuh). Tambahkan <b>&amp;cetak=1</b> bila kios memiliki printer tiket — nomor tercetak otomatis.</p>' +
+      '<div class="acts"><button class="btn btn-primary btn-sm" data-k="buka">' + ic('open_in_new') + 'Buka kios</button><button class="btn btn-ghost btn-sm" data-k="salin">' + ic('link') + 'Salin tautan</button><button class="btn btn-ghost btn-sm" data-k="salin2">' + ic('print') + 'Salin tautan + cetak otomatis</button><button class="btn btn-ghost btn-sm" data-k="ganti">' + ic('restart_alt') + 'Ganti kode kios</button></div>' +
+      '<p class="muted" style="font-size:12px">Kode kios menjaga agar hanya perangkat Anda yang dapat menerbitkan nomor. Bila tautan bocor, ganti kodenya lalu perbarui tautan di perangkat kios. Kios dibatasi 10 nomor per menit dan 80 nomor yang menunggu didaftarkan.</p>';
+    box.onclick = async e => {
+      const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k;
+      if (k === 'buka') return window.open(url, '_blank', 'noopener');
+      if (k === 'salin' || k === 'salin2') return navigator.clipboard.writeText(k === 'salin' ? url : urlCetak).then(() => toast('Tautan disalin.'), () => modal({ title: 'Tautan kios', body: '<input readonly value="' + esc(k === 'salin' ? url : urlCetak) + '" onfocus="this.select()">' }));
+      if (k === 'ganti') { if (!(await confirmDlg('Ganti kode kios? Tautan kios yang lama langsung tidak berlaku.', 'Ganti kode', true))) return; const g = await api('kiosGanti'); if (!g.success) return toast(g.message, 'err'); toast(g.message); this.muatKios(el); }
+    };
+  },
   async show(el) {
     const r = await api('configGet'); const box = $('[data-form]', el);
     if (!r.success) { box.innerHTML = retryBox(r.message); return; }
     const c = r.data, f = (n, l, v, extra, hint) => '<div class="field ' + (extra || '') + '"><label>' + l + '</label>' + (n === 'PENGUMUMAN' ? '<textarea name="' + n + '" rows="2">' + esc(v) + '</textarea>' : '<input name="' + n + '" value="' + esc(v) + '">') + (hint ? '<small class="muted">' + hint + '</small>' : '') + '</div>';
     box.innerHTML = '<div class="form-grid">' + f('NAMA_KLINIK', 'Nama klinik', c.NAMA_KLINIK) + f('TELP_KLINIK', 'Telepon', c.TELP_KLINIK) + f('ALAMAT_KLINIK', 'Alamat', c.ALAMAT_KLINIK, 'span2') + f('PENGUMUMAN', 'Teks pengumuman di layar TV', c.PENGUMUMAN, 'span2') + f('FRONTEND_URL', 'URL situs ini (untuk QR verifikasi dokumen)', c.FRONTEND_URL, 'span2', 'Contoh: https://namaanda.github.io/erm-klinik/ — QR pada dokumen PDF akan membuka halaman verifikasi keaslian.') + '</div><div class="acts"><button class="btn btn-primary" data-save>' + ic('save') + 'Simpan Pengaturan</button></div>';
+    this.muatKios(el);
     $('[data-save]', el).onclick = e => busy(e.currentTarget, async () => {
       const d = {}; $$('[name]', box).forEach(i => { d[i.name] = i.value; });
       const s = await api('configSimpan', d); if (!s.success) return toast(s.message, 'err'); toast(s.message); await refreshBoot();

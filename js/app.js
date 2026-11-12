@@ -2,7 +2,7 @@
 /* ============================================================
    Pengendali aplikasi: login, kerangka, navigasi, profil
    ============================================================ */
-const PERAN_NAMA = { ADMIN: 'Administrator', LOKET: 'Petugas Loket', PERAWAT: 'Perawat', DOKTER: 'Dokter', LAB: 'Petugas Laboratorium', FARMASI: 'Apoteker / Farmasi' };
+const PERAN_NAMA = { ADMIN: 'Administrator', LOKET: 'Petugas Loket', PERAWAT: 'Perawat', DOKTER: 'Dokter', BIDAN: 'Bidan', LAB: 'Petugas Laboratorium', FARMASI: 'Apoteker / Farmasi' };
 
 function showLogin() {
   $('#shell').hidden = true; $('#login').hidden = false; document.body.classList.remove('in-app');
@@ -75,6 +75,7 @@ function bootApp() {
 (function init() {
   const q = new URLSearchParams(location.search);
   if (q.has('layar')) return startTV(q.get('layar') || '');
+  if (q.has('kiosk')) return startKios(q.get('kiosk') || '', q.get('cetak') === '1');
   if (q.has('verifikasi')) return showVerifikasi(q.get('verifikasi') || '');
   bootApp();
 })();

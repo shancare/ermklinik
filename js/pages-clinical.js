@@ -22,7 +22,7 @@ function riwayatKartu(rw) {
    DOKTER
    ============================================================ */
 registerPage('dokter', {
-  title: 'Pemeriksaan Dokter (EMR)', icon: 'stethoscope', roles: ['DOKTER'],
+  title: 'Pemeriksaan Dokter / Bidan', icon: 'stethoscope', roles: ['DOKTER', 'BIDAN'],
   template() {
     return '<div class="page-h"><div><h1>Pemeriksaan Dokter</h1><p>SOAP, diagnosis ICD-10, order laboratorium, dan e-resep dalam satu layar.</p></div><button class="btn btn-ghost" data-refresh>' + ic('refresh') + 'Segarkan</button></div>' +
       '<datalist id="dl-obat"></datalist>' +
@@ -56,7 +56,7 @@ registerPage('dokter', {
     const pem = r.data.pem, an = pem.anamnesis || {};
     st.dx = (pem.diagnosis || []).slice();
     st.resep = r.data.resep ? r.data.resep.items.map(x => Object.assign({}, x)) : [];
-    st.panel = {};
+    st.panel = {}; st.editTTV = false;
     const row = (st.rows || []).find(x => x.id === id);
     if (row && row.status === 'Dipanggil') api('mulai', { id }).then(() => clearDataCache());
     this.renderDetail(el, an);
@@ -76,10 +76,7 @@ registerPage('dokter', {
       '<p class="keluhan">“' + esc(k.keluhan || an.keluhan || '—') + '”</p></div><button class="btn btn-ghost btn-sm" data-do="arsip">' + ic('folder_open') + 'Buka Arsip Lengkap</button></section>' +
       (alergi ? '<div class="alert alert-err">' + ic('warning') + '<div><b>Peringatan alergi pasien</b><span>' + esc(alergi) + '</span></div></div>' : '') +
       (tahapLab ? '<div class="alert alert-warn">' + ic('science') + '<div><b>Menunggu hasil laboratorium</b><span>Pasien sedang di laboratorium. Nomor ' + esc(k.no) + ' akan kembali ke antrian Anda setelah hasil divalidasi.</span></div></div>' : '') +
-      '<section class="card"><div class="card-h">' + ic('monitor_heart') + '<div><h2>Hasil TTV Perawat</h2><p>' + (pem.perawat ? 'Oleh ' + esc(pem.perawat) + ' • ' + esc(fmtJam(pem.waktuTTV)) + ' WIB' : 'Belum ada data TTV') + '</p></div></div><div class="tiles">' +
-        ttvTile('Tekanan Darah', t.td_s !== '' && t.td_s != null ? t.td_s + '/' + t.td_d : '', 'mmHg', anak ? null : tdFlag(t.td_s, t.td_d)) + ttvTile('Nadi', t.nadi, 'x/mnt', ttvFlag('nadi', t.nadi, anak)) +
-        ttvTile('Suhu', t.suhu, '°C', ttvFlag('suhu', t.suhu, anak)) + ttvTile('SpO₂', t.spo2, '%', ttvFlag('spo2', t.spo2, anak)) +
-        ttvTile('Antropometri', t.bb !== '' && t.bb != null ? t.bb + ' / ' + (t.tb || '—') : '', 'kg / cm', imt ? ['IMT ' + imt.v, imt.tone] : null) + ttvTile('Laju Napas', t.rr, 'x/mnt', ttvFlag('rr', t.rr, anak)) + '</div></section>' +
+      '<section class="card" data-ttvsec></section>' +
       '<section class="card"><div class="card-h">' + ic('history') + '<div><h2>Linimasa Riwayat Rekam Medis</h2><p>3 kunjungan terakhir</p></div></div>' +
         (d.riwayat.length ? '<div class="tl-row">' + d.riwayat.map(riwayatKartu).join('') + '</div>' : emptyBox('history', 'Belum ada kunjungan sebelumnya', 'Ini kunjungan pertama pasien.')) + '</section>' +
       '<div class="grid-2">' +
@@ -98,13 +95,35 @@ registerPage('dokter', {
           (o.status === 'Tervalidasi' ? '<div class="ord-h">' + o.hasil.map(h => '<span class="hv ' + flagKind(h.flag) + '">' + esc(h.parameter) + ' <b>' + esc(h.hasil) + '</b> ' + esc(h.satuan) + (h.flag && h.flag !== 'Normal' ? ' (' + esc(h.flag) + ')' : '') + '</span>').join('') + '</div><div class="acts"><button class="btn btn-ghost btn-sm" data-do="pdflab" data-id="' + esc(o.id) + '">' + ic('print') + 'PDF hasil</button></div>' : '') + '</div>').join('') + '</div>' : '') + '</section>' +
       '<section class="card"><div class="card-h">' + ic('medication') + '<div><h2>E-Resep Terintegrasi</h2></div><button class="btn btn-primary btn-sm" data-do="tambahObat">' + ic('add') + 'Tambah Obat</button></div>' +
         '<div class="alert alert-ok sm" data-alertresep>' + ic('verified_user') + '<span>Obat dicek terhadap alergi pasien' + (alergi ? ' (' + esc(alergi) + ')' : '') + '.</span></div><div data-resep></div></section></div></div>' +
-      '<div class="sticky-bar"><div class="who">' + ic('badge') + '<span><b>' + esc(App.user.nama) + '</b><small>' + esc(k.no) + ' • ' + esc(nameOfPoli(k.poli)) + '</small></span></div><div class="acts">' +
+      '<div class="sticky-bar"><div class="who">' + ic('badge') + '<span><b>' + esc(App.user.nama) + '</b><small>' + (App.user.peran === 'BIDAN' ? 'Bidan' : 'Dokter') + ' • ' + esc(k.no) + ' • ' + esc(nameOfPoli(k.poli)) + '</small></span></div><div class="acts">' +
         '<button class="btn btn-ghost" data-do="panggil">' + ic('volume_up') + 'Panggil Ulang</button>' +
         '<button class="btn btn-ghost" data-do="cetak">' + ic('print') + 'Cetak Surat / Resep</button>' +
         '<button class="btn btn-ghost" data-do="simpan">' + ic('save') + 'Simpan</button>' +
         '<button class="btn btn-indigo" data-do="lab">' + ic('biotech') + 'Kirim ke Laboratorium</button>' +
         '<button class="btn btn-primary" data-do="selesai">' + ic('task_alt') + 'Selesaikan Kunjungan</button></div></div>';
-    this.renderDx(el); this.renderResep(el);
+    this.renderTTV(el); this.renderDx(el); this.renderResep(el);
+  },
+  /** TTV: tampil (dari perawat) atau isian ringkas bila pasien datang langsung ke pemeriksa. */
+  renderTTV(el) {
+    const st = el._st; if (!st.data) return;
+    const d = st.data, pem = d.pem, t = pem.ttv || {}, anak = umurTahun(d.pasien.tgl_lahir) < 12, box = $('[data-ttvsec]', el);
+    if (!box) return;
+    const ada = k => t[k] !== '' && t[k] != null;
+    const kosong = !ada('td_s') && !ada('nadi') && !ada('suhu');
+    if (kosong || st.editTTV) {
+      const f = (k, l, u, ph) => '<div class="tile"><div class="tile-h"><span>' + l + '</span></div><div class="tile-in"><input data-ttv="' + k + '" inputmode="decimal" value="' + esc(ada(k) ? t[k] : '') + '" placeholder="' + (ph || '') + '" aria-label="' + l + '"><em>' + u + '</em></div></div>';
+      box.innerHTML = '<div class="card-h">' + ic('monitor_heart') + '<div><h2>' + (kosong ? 'Catat TTV' : 'Ubah TTV') + '</h2><p>' + (kosong ? 'Pasien tidak lewat perawat — catat tanda vital di sini.' : 'Perubahan akan menggantikan data sebelumnya.') + '</p></div></div><div class="tiles">' +
+        '<div class="tile"><div class="tile-h"><span>Tekanan Darah</span></div><div class="tile-in"><input data-ttv="td_s" inputmode="numeric" value="' + esc(ada('td_s') ? t.td_s : '') + '" aria-label="Sistolik"><span>/</span><input data-ttv="td_d" inputmode="numeric" value="' + esc(ada('td_d') ? t.td_d : '') + '" aria-label="Diastolik"><em>mmHg</em></div></div>' +
+        f('nadi', 'Nadi', 'x/mnt') + f('suhu', 'Suhu', '°C') + f('spo2', 'SpO₂', '%') + f('rr', 'Laju Napas', 'x/mnt') +
+        '<div class="tile"><div class="tile-h"><span>BB / TB</span></div><div class="tile-in"><input data-ttv="bb" inputmode="decimal" value="' + esc(ada('bb') ? t.bb : '') + '" aria-label="Berat badan"><span>/</span><input data-ttv="tb" inputmode="decimal" value="' + esc(ada('tb') ? t.tb : '') + '" aria-label="Tinggi badan"><em>kg · cm</em></div></div></div>' +
+        '<div class="acts"><button class="btn btn-primary btn-sm" data-do="simpanTTV">' + ic('save') + 'Simpan TTV</button>' + (kosong ? '' : '<button class="btn btn-ghost btn-sm" data-do="batalTTV">Batal</button>') + '</div>';
+      return;
+    }
+    const tile = (label, val, unit, fl) => '<div class="tile ro' + (fl && fl[1] === 'err' ? ' bad' : '') + '"><div class="tile-h"><span>' + label + '</span>' + (fl ? badge(fl[0], fl[1]) : '') + '</div><div class="tile-in"><b>' + (val === '' || val == null ? '—' : esc(val)) + '</b><em>' + unit + '</em></div></div>';
+    const imt = imtOf(t.bb, t.tb);
+    box.innerHTML = '<div class="card-h">' + ic('monitor_heart') + '<div><h2>Tanda-Tanda Vital</h2><p>' + (pem.perawat ? 'Dicatat oleh ' + esc(pem.perawat) + ' • ' + esc(fmtJam(pem.waktuTTV)) + ' WIB' : '') + '</p></div><button class="btn btn-ghost btn-sm" data-do="ubahTTV">' + ic('edit') + 'Ubah</button></div><div class="tiles">' +
+      tile('Tekanan Darah', ada('td_s') ? t.td_s + '/' + t.td_d : '', 'mmHg', anak ? null : tdFlag(t.td_s, t.td_d)) + tile('Nadi', t.nadi, 'x/mnt', ttvFlag('nadi', t.nadi, anak)) + tile('Suhu', t.suhu, '°C', ttvFlag('suhu', t.suhu, anak)) +
+      tile('SpO₂', t.spo2, '%', ttvFlag('spo2', t.spo2, anak)) + tile('Antropometri', ada('bb') ? t.bb + ' / ' + (t.tb || '—') : '', 'kg / cm', imt ? ['IMT ' + imt.v, imt.tone] : null) + tile('Laju Napas', t.rr, 'x/mnt', ttvFlag('rr', t.rr, anak)) + '</div>';
   },
   renderDx(el) {
     $('[data-dx]', el).innerHTML = el._st.dx.length ? el._st.dx.map((x, i) => '<span class="chip ' + (i === 0 ? 'chip-p' : '') + '">' + (x.kode ? '<b>' + esc(x.kode) + '</b> ' : '') + esc(x.nama) + '<button data-rmdx="' + i + '" aria-label="Hapus diagnosis">' + ic('close') + '</button></span>').join('') : '<span class="muted">Belum ada diagnosis — cari kode ICD-10 di bawah.</span>';
@@ -119,7 +138,9 @@ registerPage('dokter', {
     $('[data-icd]', el).value = ''; const r = $('[data-icdr]', el); r.hidden = true; r.innerHTML = '';
   },
   renderResep(el) {
-    const st = el._st, alergi = st.data.pasien.alergi, box = $('[data-resep]', el);
+    const st = el._st; if (!st.data) return;                     // pasien sudah ditutup (mis. kunjungan selesai) sebelum timer berjalan
+    const alergi = st.data.pasien.alergi, box = $('[data-resep]', el);
+    if (!box) return;
     if (!st.resep.length) { box.innerHTML = '<div class="muted pad">Belum ada obat. Klik “Tambah Obat”.</div>'; return; }
     let warn = 0;
     box.innerHTML = st.resep.map((o, i) => {
@@ -174,6 +195,20 @@ registerPage('dokter', {
     const b = t.closest('[data-do]'); if (!b) return;
     const act = b.dataset.do;
     if (act === 'tambahObat') { st.resep.push({ kode: '', nama: '', dosis: '', aturan: '', jumlah: '', satuan: '', racikan: false }); this.renderResep(el); const ins = $$('[data-f="nama"]', el); ins[ins.length - 1].focus(); return; }
+    if (act === 'ubahTTV') { st.editTTV = true; return this.renderTTV(el); }
+    if (act === 'batalTTV') { st.editTTV = false; return this.renderTTV(el); }
+    if (act === 'simpanTTV') {
+      return busy(b, async () => {
+        const ttv = {}; $$('[data-ttv]', el).forEach(i => { ttv[i.dataset.ttv] = i.value.trim().replace(',', '.'); });
+        if (ttv.td_s === '' && ttv.nadi === '' && ttv.suhu === '') return toast('Isi minimal tekanan darah, nadi, atau suhu.', 'warn');
+        const r = await api('simpanTTV', { id: st.sel, hanyaTTV: true, ttv });
+        if (!r.success) return toast(r.message, 'err');
+        st.data.pem.ttv = r.data.ttv; st.data.pem.perawat = App.user.username; st.data.pem.waktuTTV = new Date().toISOString().slice(0, 10) + ' ' + pad2(new Date().getHours()) + ':' + pad2(new Date().getMinutes());
+        st.editTTV = false; this.renderTTV(el);
+        const O = $('[name="O"]', el); if (O && O.value.indexOf('TTV:') < 0 && deTtv(r.data.ttv)) O.value = 'TTV: ' + deTtv(r.data.ttv) + '\n' + O.value;
+        toast(r.message); clearDataCache();
+      });
+    }
     if (act === 'arsip') return this.arsip(el);
     if (act === 'cetak') return this.menuCetak(el);
     if (act === 'pdflab') return cetakDokumen(b, { jenis: 'hasil_lab', id_order: b.dataset.id });
@@ -191,7 +226,7 @@ registerPage('dokter', {
       if (act === 'selesai') {
         const r = await api('selesaiDokter', { id: st.sel });
         if (!r.success) return toast(r.message, 'err');
-        toast(r.message); clearDataCache(); st.sel = ''; st.data = null;
+        toast(r.message); clearDataCache(); clearTimeout(this._rt); st.sel = ''; st.data = null;
         $('[data-detail]', el).innerHTML = emptyBox('task_alt', 'Kunjungan selesai', r.data.ke === 'Farmasi' ? 'Resep diteruskan ke Farmasi.' : 'Pilih pasien berikutnya.');
         this.load(el, true, true);
       }

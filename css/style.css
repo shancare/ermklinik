@@ -203,3 +203,33 @@ body.tv-mode { background: #070d1a; color: #e7eefc; overflow: hidden; }
   .acts .btn { flex: 1 1 auto; } .page-h .acts { width: 100%; } .seg { width: 100%; } .seg button { flex: 1; padding: 7px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } .marq span { animation: none; padding-left: 0; } }
+
+/* ============================================================
+   v2 — antrean tiket di loket, pilihan tujuan, kios ambil nomor
+   ============================================================ */
+.lq-list { display: grid; gap: 8px; max-height: 420px; overflow: auto; }
+.lq { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; background: #fff; border: 1px solid var(--line2); border-left: 4px solid var(--amb); border-radius: 14px; padding: 10px 12px; transition: .15s; }
+.lq.acc-teal { border-left-color: var(--pri); } .lq.acc-rose { border-left-color: var(--err); } .lq.acc-emerald { border-left-color: #16a34a; } .lq.sel { background: var(--ok-l); border-color: var(--pri); }
+.lq-no { font: 800 22px var(--f-h); color: var(--pri); min-width: 64px; } .lq-m { display: grid; gap: 3px; min-width: 0; } .lq-m small { display: block; } .lq .acts { justify-content: flex-end; }
+.seg3 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .seg3 label { display: block; } .seg3 input { position: absolute; opacity: 0; }
+.seg3 span { display: grid; gap: 2px; justify-items: start; padding: 12px; border-radius: 14px; background: var(--s-low); border: 2px solid transparent; cursor: pointer; height: 100%; } .seg3 span .ms { color: var(--pri); } .seg3 small { font-size: 11.5px; }
+.seg3 input:checked + span { background: var(--ok-l); border-color: var(--pri); } .seg3 input:focus-visible + span { outline: 3px solid var(--pri-c); }
+.alert .chk { margin-top: 6px; font-weight: 600; }
+
+/* ---------- kios ---------- */
+body.kiosk-mode { background: #f4fbfa; overflow: hidden; }
+.kios { height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; gap: 16px; padding: 22px 32px; background: radial-gradient(900px 500px at 0 -10%, #c9f5ef, transparent 60%), radial-gradient(800px 500px at 100% 110%, #dcdcff, transparent 55%), #f4fbfa; user-select: none; }
+.ks-h { display: flex; justify-content: space-between; align-items: center; gap: 16px; } .ks-brand { display: flex; gap: 14px; align-items: center; } .ks-brand i { width: 58px; height: 58px; border-radius: 18px; background: linear-gradient(135deg, var(--pri), var(--pri-c)); color: #fff; display: grid; place-items: center; font-style: normal; box-shadow: 0 12px 28px -12px var(--pri); } .ks-brand i .ms { font-size: 32px; } .ks-brand h1 { font: 800 clamp(20px, 2.6vw, 34px) var(--f-h); color: var(--pri-d); }
+.ks-clock { text-align: right; } .ks-clock b { display: block; font: 800 clamp(26px, 3vw, 40px) var(--f-h); color: var(--ink); } .ks-clock small { font-size: 14px; }
+.ks-m { display: grid; align-content: center; justify-items: center; gap: 22px; min-height: 0; } .ks-q { font: 800 clamp(24px, 3.4vw, 46px) var(--f-h); text-align: center; color: var(--ink); }
+.ks-grid { display: grid; gap: 18px; width: min(1100px, 100%); grid-template-columns: repeat(2, minmax(0, 1fr)); } .ks-grid.n1 { grid-template-columns: minmax(0, 560px); justify-content: center; } .ks-grid.n3, .ks-grid.n5, .ks-grid.n6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ks-poli { display: grid; gap: 4px; justify-items: center; text-align: center; border: 3px solid transparent; background: #fff; border-radius: 28px; padding: 26px 16px; min-height: 190px; box-shadow: 0 18px 40px -22px rgba(0,104,95,.55); transition: transform .1s, border-color .15s; } .ks-poli:active:not(:disabled) { transform: scale(.97); border-color: var(--pri); } .ks-poli:disabled { opacity: .55; }
+.ks-poli b { font: 800 clamp(20px, 2.4vw, 32px) var(--f-h); } .ks-poli small { font-size: clamp(13px, 1.3vw, 17px); } .ks-poli em { font-style: normal; font-size: clamp(13px, 1.3vw, 17px); color: var(--pri); font-weight: 600; margin-top: 4px; }
+.ks-ic { width: 64px; height: 64px; border-radius: 20px; background: linear-gradient(135deg, var(--pri), var(--pri-c)); color: #fff; display: grid; place-items: center; font: 800 32px var(--f-h); }
+.ks-msg { font-size: clamp(16px, 1.8vw, 24px); font-weight: 600; color: var(--ink2); min-height: 1.5em; text-align: center; } .ks-msg.err { color: #93000a; background: var(--err-c); border-radius: 14px; padding: 12px 22px; }
+.ks-tiket { background: #fff; border-radius: 36px; padding: clamp(22px, 4vw, 52px); text-align: center; display: grid; gap: 14px; justify-items: center; width: min(760px, 100%); box-shadow: 0 30px 80px -30px rgba(0,104,95,.55); } .ks-ok { display: flex; gap: 8px; align-items: center; color: var(--pri); font: 700 clamp(16px, 2vw, 26px) var(--f-h); } .ks-ok .ms { font-size: 32px; }
+.ks-poli-n { font: 700 clamp(18px, 2.4vw, 30px) var(--f-h); background: var(--s-low); padding: 8px 26px; border-radius: 14px; } .ks-no { font: 800 clamp(90px, 16vw, 210px)/1 var(--f-h); color: var(--pri); letter-spacing: .02em; } .ks-tiket p { font-size: clamp(15px, 1.7vw, 22px); max-width: 30ch; } .ks-small { color: var(--mut); font-size: 14px !important; }
+.ks-done { border: 0; background: var(--pri); color: #fff; font: 700 clamp(16px, 1.8vw, 22px) var(--f-h); padding: 14px 42px; border-radius: 16px; } .ks-bar { width: 100%; height: 6px; background: var(--s); border-radius: 9px; overflow: hidden; } .ks-bar i { display: block; height: 100%; background: var(--pri); animation: ksb 12s linear forwards; } @keyframes ksb { from { width: 100%; } to { width: 0; } }
+.ks-f { display: flex; gap: 10px; align-items: center; justify-content: center; color: var(--ink2); font-size: clamp(13px, 1.4vw, 18px); text-align: center; } .ks-err { display: grid; gap: 8px; justify-items: center; text-align: center; color: var(--mut); } .ks-err .ms { font-size: 64px; color: var(--err); } .ks-err b { font: 700 clamp(20px, 2.4vw, 32px) var(--f-h); color: var(--ink); }
+@media (max-width: 720px) { .kios { padding: 14px; } .ks-grid, .ks-grid.n3, .ks-grid.n5, .ks-grid.n6 { grid-template-columns: 1fr 1fr; gap: 10px; } .ks-poli { min-height: 140px; padding: 14px 8px; border-radius: 20px; } .ks-ic { width: 48px; height: 48px; font-size: 24px; } body.kiosk-mode { overflow: auto; } .kios { height: auto; min-height: 100dvh; } }
+@media (max-width: 900px) { .lq { grid-template-columns: auto 1fr; } .lq .acts { grid-column: 1 / -1; } .seg3 { grid-template-columns: 1fr; } }
