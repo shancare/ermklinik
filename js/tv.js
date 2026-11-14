@@ -5,7 +5,7 @@
    Pembaruan tiap 5 detik; suara panggilan memakai Web Speech (id-ID).
    ============================================================ */
 const TV = { id: '', data: null, lastKey: null, soundOn: false, fails: 0, sig: '', ctx: null };
-const TV_ICON = { Loket: 'badge', Perawat: 'monitor_heart', Dokter: 'stethoscope', Lab: 'biotech', Farmasi: 'local_pharmacy' };
+const TV_ICON = { Loket: 'badge', Perawat: 'monitor_heart', Dokter: 'stethoscope', Lab: 'biotech', Kasir: 'payments', Farmasi: 'local_pharmacy' };
 const ANGKA = ['nol', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan'];
 
 function startTV(id) {

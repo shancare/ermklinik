@@ -1,6 +1,6 @@
 # Panduan Instalasi — ERM Klinik
 
-Aplikasi rekam medis elektronik klinik: **pasien ambil nomor (kios/petugas)** → loket pendaftaran → perawat (TTV) *atau langsung ke dokter/bidan* → pemeriksaan (SOAP, ICD-10, e-resep, order lab) → laboratorium → farmasi, lengkap dengan layar antrian TV dan dashboard. **Satu nomor dipakai sepanjang kunjungan.**
+Aplikasi rekam medis elektronik klinik: **pasien ambil nomor (kios/petugas)** → loket pendaftaran → perawat (TTV) *atau langsung ke dokter/bidan* → pemeriksaan (SOAP, ICD-10, e-resep, order lab) → laboratorium → **kasir (non-BPJS)** → farmasi, lengkap dengan layar antrian TV, kuitansi, dan dashboard. **Satu nomor dipakai sepanjang kunjungan.**
 
 ## 0. Isi paket
 
@@ -16,7 +16,22 @@ Aplikasi rekam medis elektronik klinik: **pasien ambil nomor (kios/petugas)** �
 
 ---
 
-## Sudah memasang versi sebelumnya? Perbarui ke versi 2
+## Sudah memasang versi sebelumnya? Perbarui ke versi 3 (kasir & pembayaran)
+
+Versi 3 menambah **kasir & pembayaran**: tagihan otomatis (konsultasi + tindakan + lab + obat), pembayaran tunai/transfer/QRIS/debit, **piutang asuransi/perusahaan**, kuitansi PDF, tutup kas, laporan pendapatan, dan pendapatan di dashboard. **Pasien BPJS tidak melewati kasir** (langsung ke farmasi); pasien umum, asuransi swasta, dan perusahaan membayar/ditagihkan di kasir **sebelum** mengambil obat. Data lama **tidak dihapus**.
+
+1. Di Apps Script, ganti isi `Kode` dan `DocEngine` dengan berkas versi 3, lalu simpan.
+2. Jalankan fungsi **`migrasiKeV3`** (sudah mencakup migrasi versi 2, jadi cukup ini). Fungsi ini menambah sheet `Tarif`, `Tagihan`, `Pembayaran`, `Tutup_Kas` dan kolom `Pemeriksaan.Layanan`, mengisi **tarif CONTOH**, menambah area **Kasir** ke profil layar TV, dan membuat template kuitansi.
+3. **Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy.**
+4. Unggah frontend versi 3 (salin `js/config.js` lama Anda menimpa yang baru, lalu `git add .` → `git commit -m "versi 3"` → `git push`), lalu muat ulang paksa (**Ctrl+Shift+R**).
+5. **Wajib sebelum dipakai:** buka *Master Data → Tarif & Tindakan* dan ganti harga contoh dengan tarif klinik Anda (konsultasi per poli, tindakan, biaya administrasi). Harga obat diatur di *Farmasi → Stok Obat*, harga paket lab di *Master Data → Pemeriksaan Lab*.
+6. Buat akun **Kasir** di menu Pengguna (petugas loket juga otomatis bisa membuka halaman Kasir).
+
+> Selama migrasi V3 belum dijalankan, aplikasi tetap berjalan dengan alur lama (tanpa kasir) — tidak ada yang rusak. Kasir bisa dimatikan kapan saja di *Pengaturan → Kasir & pembayaran*.
+
+---
+
+## Pembaruan sebelumnya: versi 2
 
 Versi 2 menambah: **ambil nomor lebih dulu (kios mandiri + dibantu petugas)**, **pilihan tujuan setelah loket (perawat atau langsung ke dokter/bidan)**, **peran Bidan** (Poli KIA), pembatalan nomor "tidak hadir", dan label Dokter/Bidan pada dokumen PDF. Data lama **tidak dihapus**.
 
@@ -27,7 +42,7 @@ Versi 2 menambah: **ambil nomor lebih dulu (kios mandiri + dibantu petugas)**, *
 5. Unggah frontend versi 2: ekstrak ZIP baru, **salin `js/config.js` lama Anda** (berisi `GAS_URL`) menimpa `js/config.js` yang baru, lalu di terminal pada folder tersebut: `git add .` → `git commit -m "versi 2"` → `git push` (lihat bagian C6).
 6. Buka aplikasi, tekan **Ctrl+Shift+R** (muat ulang paksa) agar berkas lama di browser terganti.
 
-> Fungsi yang berakhiran garis bawah (`_`) tidak tampil di daftar Run. Fungsi yang boleh Anda jalankan: `setupAppEnvironment`, `migrasiKeV2`, `setupTemplateDokumen`, `perbaruiTemplateDokumen`, `resetPasswordAdmin`, `setupDataContoh`, `nyalakanKeepWarm`, `matikanKeepWarm`.
+> Fungsi yang berakhiran garis bawah (`_`) tidak tampil di daftar Run. Fungsi yang boleh Anda jalankan: `setupAppEnvironment`, `migrasiKeV2`, `migrasiKeV3`, `setupTemplateDokumen`, `perbaruiTemplateDokumen`, `resetPasswordAdmin`, `setupDataContoh`, `nyalakanKeepWarm`, `matikanKeepWarm`.
 
 ---
 
@@ -139,7 +154,8 @@ Bila muncul `Updates were rejected because the remote contains work...` → jala
    - **Master Data → Poli → “Alur bawaan setelah loket”:** *Via perawat* atau *Langsung ke dokter/bidan*. Ini hanya pilihan awal; petugas loket tetap bisa mengubahnya untuk tiap pasien.
 5. **Farmasi → Stok Obat:** ganti obat contoh dengan stok sebenarnya (batas minimum, batch, kedaluwarsa).
 6. **Layar TV:** buka menu *Layar TV*; tiap profil punya tautan `…/?layar=ID`.
-7. **Kios ambil nomor:** buka menu *Pengaturan* → kartu *Kios Ambil Nomor* → salin tautan `…/?kiosk=KODE`.
+7. **Tarif & kasir:** *Master Data → Tarif & Tindakan* — isi tarif konsultasi per poli, daftar tindakan (mis. nebulizer, jahit luka), dan biaya yang ditambahkan otomatis ke setiap tagihan (mis. administrasi). Aktif/nonaktifkan kasir di *Pengaturan*.
+8. **Kios ambil nomor:** buka menu *Pengaturan* → kartu *Kios Ambil Nomor* → salin tautan `…/?kiosk=KODE`.
 
 ### Memasang kios ambil nomor (tablet / PC dekat pintu masuk)
 1. Buka tautan kios di browser perangkat kios, tekan **F11** (layar penuh). Pasien cukup menyentuh poli tujuan → nomor besar tampil 12 detik lalu layar kembali awal.
@@ -161,12 +177,15 @@ Bila muncul `Updates were rejected because the remote contains work...` → jala
 | **Pasien** | Ambil nomor di kios (pilih poli) → duduk menunggu, perhatikan layar TV |
 | **Loket** | Panggil nomor di *Antrean Menunggu di Loket* → **Layani** → isi data pasien (atau cari pasien lama) → pilih tujuan **Perawat** atau **Langsung ke pemeriksa** → **Simpan & Teruskan**. Pasien tidak hadir → ikon **Batalkan**. Pasien tanpa tiket/lansia → **Ambilkan Nomor** |
 | **Perawat** | Pilih pasien → isi triase & TTV (penilaian otomatis) & anamnesis → **Kirim ke Antrian Dokter** |
-| **Dokter / Bidan** | Bila pasien langsung dari loket: catat **TTV** sendiri di bagian atas. Lihat TTV + linimasa riwayat → isi SOAP, diagnosis ICD-10, resep (ada peringatan alergi) → bila perlu **Kirim ke Laboratorium** → setelah hasil kembali → **Selesaikan Kunjungan** |
+| **Dokter / Bidan** | Pilih **Tindakan & Layanan** yang dilakukan (tanpa melihat nominal) agar masuk tagihan. Bila pasien langsung dari loket: catat **TTV** sendiri di bagian atas. Lihat TTV + linimasa riwayat → isi SOAP, diagnosis ICD-10, resep (ada peringatan alergi) → bila perlu **Kirim ke Laboratorium** → setelah hasil kembali → **Selesaikan Kunjungan** |
 | **Laboratorium** | **Terima Sampel** → isi hasil (Normal/Tinggi/Rendah otomatis) → **Validasi & Kirim ke Dokter** → cetak PDF |
-| **Farmasi** | Telaah resep → **Mulai Racik** → **Siap & Panggil** (nomor tampil di TV) → verifikasi 5 Benar → **Serahkan** (stok berkurang otomatis) |
+| **Kasir** (atau Loket) | Buka tagihan pasien (muncul setelah dokter/bidan menyelesaikan kunjungan) → tambah **biaya lain**/beri **diskon** bila perlu → pilih metode **Tunai / Transfer / QRIS / Debit** (tunai: isi uang diterima, kembalian tampil otomatis) atau **Tagihkan ke penjamin** (asuransi/perusahaan) → **Bayar & Cetak Kuitansi**. Akhir shift: **Laporan & Tutup Kas** |
+| **Farmasi** | Resep baru muncul **setelah pasien lunas** (pasien BPJS langsung muncul). Telaah resep → **Mulai Racik** → **Siap & Panggil** (nomor tampil di TV) → verifikasi 5 Benar → **Serahkan** (stok berkurang otomatis) |
 | **Admin** | Dashboard, unduh Excel, layar TV, master data, pengguna, pengaturan |
 
 **Satu nomor, sepanjang kunjungan:** nomor yang diambil di kios (mis. `A-015`) tidak berganti, dari loket sampai obat diterima. Layar TV menampilkannya di tahap yang sedang dilalui pasien (Loket → Triase → Poli → Lab → Farmasi). Nomor di-reset tiap hari, terpisah per poli.
+
+**Pembayaran:** alur pasien non-BPJS: Dokter/Bidan → **Kasir** → Farmasi. Pasien **BPJS** langsung ke Farmasi (tagihan tetap dicatat sebagai *ditanggung* untuk laporan). Tagihan dibuat otomatis dari tarif konsultasi poli + tindakan yang dipilih dokter/bidan + paket lab + obat resep + biaya otomatis; **harga di-"foto" saat tagihan dibuat**, jadi perubahan tarif tidak mengubah tagihan lama. Rincian klinis tidak bisa dihapus kasir (hanya biaya lain/administrasi). *Asuransi swasta & perusahaan* dapat **ditagihkan** (status piutang) lalu ditandai lunas di tab **Piutang** saat penjamin membayar. Pembatalan pembayaran hanya oleh **Admin** dengan alasan, dan tercatat di log. Kas shift ditutup di tab **Laporan & Tutup Kas** (selisih uang fisik vs catatan tercatat).
 
 **Langsung ke pemeriksa (tanpa perawat):** keluhan utama dan alergi (atau centang *Tidak ada alergi*) **wajib** diisi di loket, karena tidak ada perawat yang menanyakannya. TTV lalu dicatat oleh dokter/bidan.
 
@@ -191,7 +210,7 @@ Bila muncul `Updates were rejected because the remote contains work...` → jala
 
 ## G. Yang belum ada di aplikasi ini
 
-Desain referensi (Stitch) memuat beberapa konsep yang **tidak** dibangun karena membutuhkan layanan eksternal: sinkronisasi **SATUSEHAT/HL7-FHIR**, tarik data **analyzer lab (LIS)**, **dikte suara** & **asisten diagnosis AI**, serta tanda tangan multi-pejabat ber-PIN. Penilaian TTV otomatis memakai rentang dewasa (untuk anak < 12 tahun dinonaktifkan kecuali suhu & SpO₂).
+Desain referensi (Stitch) memuat beberapa konsep yang **tidak** dibangun karena membutuhkan layanan eksternal: sinkronisasi **SATUSEHAT/HL7-FHIR**, tarik data **analyzer lab (LIS)**, **dikte suara** & **asisten diagnosis AI**, serta tanda tangan multi-pejabat ber-PIN. **Pembayaran** dicatat manual oleh kasir; **tidak ada** integrasi gateway otomatis (QRIS dinamis/virtual account), klaim BPJS (INA-CBG/e-klaim), faktur pajak, maupun akuntansi lengkap. Untuk pajak dan kewajiban kuitansi, konsultasikan dengan akuntan klinik. Penilaian TTV otomatis memakai rentang dewasa (untuk anak < 12 tahun dinonaktifkan kecuali suhu & SpO₂).
 
 ---
 
@@ -210,6 +229,13 @@ Desain referensi (Stitch) memuat beberapa konsep yang **tidak** dibangun karena 
 | Nomor menumpuk di loket padahal pasien tidak ada | Pasien mengambil nomor lalu pergi | Gunakan ikon **Batalkan** pada nomor tersebut |
 | Loket: “Keluhan utama wajib diisi…” | Dipilih *Langsung ke pemeriksa* | Isi keluhan & alergi, atau ubah tujuan ke *Perawat* |
 | Setelah memperbarui, tampilan lama / ikon hilang | Berkas lama tersimpan di browser | Tekan Ctrl+Shift+R |
+| Menu Kasir tidak ada | Peran akun bukan Kasir/Loket/Admin | Ubah peran di menu Pengguna |
+| Kasir: "Fitur kasir sedang dinonaktifkan atau belum dimigrasikan" | `migrasiKeV3` belum dijalankan, atau kasir dimatikan | Jalankan `migrasiKeV3`; cek *Pengaturan → Kasir & pembayaran* |
+| Total tagihan Rp0 / tanpa konsultasi | Tarif belum diisi | *Master Data → Tarif & Tindakan*: isi tarif konsultasi poli tersebut |
+| Obat bertanda "di luar master — harga Rp0" | Obat resep tidak ada di daftar obat Farmasi | Tambahkan obat di *Farmasi → Stok Obat*, atau tambah **biaya lain** di kasir |
+| Tindakan tidak muncul di halaman dokter | Tarif kategori *Tindakan* belum ada / tidak berlaku di poli itu | Tambah di *Master Data → Tarif & Tindakan* |
+| Pasien non-BPJS tidak muncul di kasir | Penjamin tercatat "BPJS…", atau kasir dinonaktifkan | Periksa jenis penjamin pasien pada pendaftaran |
+| Obat tidak muncul di farmasi padahal dokter sudah selesai | Pasien non-BPJS belum **lunas** di kasir | Selesaikan pembayaran/penagihan di kasir |
 | Ikon tampil sebagai teks | Font ikon Google belum termuat (offline) | Pastikan perangkat tersambung internet |
 | Suara panggilan tidak keluar | Browser menunda suara sampai ada interaksi | Klik **Aktifkan Suara** di layar TV; pastikan volume & bahasa Indonesia tersedia di perangkat |
 | Tombol unduh Excel gagal | Pustaka Excel dimuat dari internet | Pastikan koneksi internet; coba lagi |
@@ -219,4 +245,4 @@ Desain referensi (Stitch) memuat beberapa konsep yang **tidak** dibangun karena 
 ---
 
 ## Glosarium singkat
-**Repository** = folder proyek di GitHub · **Commit** = "foto" perubahan · **Push** = kirim ke GitHub · **Token (PAT)** = pengganti password untuk Git · **Web app URL** = alamat backend Apps Script · **RBAC** = pembagian hak akses per peran · **SOAP** = format catatan dokter (Subjektif, Objektif, Asesmen, Plan) · **TTV** = tanda-tanda vital · **ICD-10** = kode diagnosis internasional.
+**Piutang** = tagihan ke asuransi/perusahaan yang belum dibayar · **Tutup kas** = pencocokan uang tunai fisik dengan catatan sistem di akhir shift · **Repository** = folder proyek di GitHub · **Commit** = "foto" perubahan · **Push** = kirim ke GitHub · **Token (PAT)** = pengganti password untuk Git · **Web app URL** = alamat backend Apps Script · **RBAC** = pembagian hak akses per peran · **SOAP** = format catatan dokter (Subjektif, Objektif, Asesmen, Plan) · **TTV** = tanda-tanda vital · **ICD-10** = kode diagnosis internasional.

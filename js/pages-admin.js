@@ -72,7 +72,9 @@ registerPage('dashboard', {
     const k = d.kpi;
     $('[data-kpis]', el).innerHTML = kpiTile('Total Kunjungan', nf(k.kunjungan), nf(k.pasienUnik) + ' pasien unik', 'groups', 'teal') +
       kpiTile('Waktu Tunggu Rata-rata', k.tungguMenit + ' <small>menit</small>', k.tungguMenit === 0 ? 'Belum ada data' : (k.tungguMenit <= 20 ? 'Dalam target (≤ 20 mnt)' : 'Di atas target 20 mnt'), 'timer', k.tungguMenit > 20 ? 'rose' : 'cyan') +
-      kpiTile('Lab Selesai Validasi', nf(k.lab), 'Pemeriksaan tervalidasi', 'science', 'indigo') + kpiTile('Resep Terlayani', nf(k.resep), 'Obat diserahkan', 'medication', 'green');
+      kpiTile('Lab Selesai Validasi', nf(k.lab), 'Pemeriksaan tervalidasi', 'science', 'indigo') + kpiTile('Resep Terlayani', nf(k.resep), 'Obat diserahkan', 'medication', 'green') +
+      (k.pendapatan != null ? kpiTile('Pendapatan', rupiah(k.pendapatan), 'Pembayaran sah pada rentang ini', 'payments', 'amber') : '');
+    $('[data-kpis]', el).classList.toggle('five', k.pendapatan != null);
     $('[data-rl]', el).textContent = fmtTgl(d.range.from) + (d.range.from === d.range.to ? '' : ' – ' + fmtTgl(d.range.to));
     const total = d.trend.series.reduce((a, s) => a + s.values.reduce((x, y) => x + y, 0), 0);
     if (!total) $('[data-chart]', el).innerHTML = emptyBox('show_chart', 'Belum ada kunjungan pada rentang ini'); else lineChart($('[data-chart]', el), d.trend.labels, d.trend.series);
@@ -98,7 +100,7 @@ registerPage('dashboard', {
 /* ============================================================
    LAYAR ANTRIAN TV (pengaturan per TV)
    ============================================================ */
-const AREA_OPT = [['Loket', 'Loket Pendaftaran'], ['Perawat', 'Triase & Perawat'], ['Dokter', 'Poli & Dokter/Bidan'], ['Lab', 'Laboratorium'], ['Farmasi', 'Farmasi & Apotek']];
+const AREA_OPT = [['Loket', 'Loket Pendaftaran'], ['Perawat', 'Triase & Perawat'], ['Dokter', 'Poli & Dokter/Bidan'], ['Lab', 'Laboratorium'], ['Kasir', 'Kasir / Pembayaran'], ['Farmasi', 'Farmasi & Apotek']];
 function tvUrl(id) { return location.origin + location.pathname.replace(/index\.html$/, '') + '?layar=' + encodeURIComponent(id); }
 registerPage('layar', {
   title: 'Layar Antrian TV', icon: 'tv', roles: [],
@@ -149,14 +151,20 @@ registerPage('layar', {
 registerPage('master', {
   title: 'Master Data', icon: 'database', roles: [],
   template() {
-    return '<div class="page-h"><div><h1>Master Data</h1><p>Poli dan daftar pemeriksaan laboratorium beserta nilai rujukannya. Obat dikelola di menu Farmasi.</p></div><div class="seg" data-tabs><button class="on" data-t="poli">Poli</button><button data-t="lab">Pemeriksaan Lab</button></div></div>' +
+    return '<div class="page-h"><div><h1>Master Data</h1><p>Poli dan daftar pemeriksaan laboratorium beserta nilai rujukannya. Obat dikelola di menu Farmasi.</p></div><div class="seg" data-tabs><button class="on" data-t="poli">Poli</button><button data-t="lab">Pemeriksaan Lab</button><button data-t="tarif">Tarif & Tindakan</button></div></div>' +
       '<section class="card" data-pane="poli"><div class="card-h">' + ic('medical_services') + '<div><h2>Poli / Unit Layanan</h2><p>Awalan huruf menjadi awalan nomor antrian (mis. A-001)</p></div><button class="btn btn-primary" data-addpoli>' + ic('add') + 'Tambah Poli</button></div><div data-poli></div></section>' +
-      '<section class="card" data-pane="lab" hidden><div class="card-h">' + ic('biotech') + '<div><h2>Pemeriksaan Laboratorium</h2><p>Nilai rujukan dipakai untuk penandaan Normal / Tinggi / Rendah otomatis</p></div><button class="btn btn-primary" data-addlab>' + ic('add') + 'Tambah Pemeriksaan</button></div><div data-lab>' + skeleton(2) + '</div></section>';
+      '<section class="card" data-pane="lab" hidden><div class="card-h">' + ic('biotech') + '<div><h2>Pemeriksaan Laboratorium</h2><p>Nilai rujukan dipakai untuk penandaan Normal / Tinggi / Rendah otomatis</p></div><button class="btn btn-primary" data-addlab>' + ic('add') + 'Tambah Pemeriksaan</button></div><div data-lab>' + skeleton(2) + '</div></section>' +
+      '<section class="card" data-pane="tarif" hidden><div class="card-h">' + ic('payments') + '<div><h2>Tarif & Tindakan</h2><p>Dasar perhitungan tagihan kasir. Harga obat diatur di Farmasi, harga paket lab di tab Pemeriksaan Lab.</p></div><button class="btn btn-primary" data-addtarif>' + ic('add') + 'Tambah Tarif</button></div><div class="alert alert-warn sm">' + ic('warning') + '<span>Harga bawaan hanyalah <b>contoh</b>. Sesuaikan dengan tarif klinik Anda sebelum dipakai.</span></div><div class="table-wrap" data-tarif>' + skeleton(2) + '</div></section>';
   },
   init(el) {
-    $('[data-tabs]', el).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $$('[data-tabs] button', el).forEach(x => x.classList.toggle('on', x === b)); $$('[data-pane]', el).forEach(p => { p.hidden = p.dataset.pane !== b.dataset.t; }); if (b.dataset.t === 'lab') this.loadLab(el); });
+    $('[data-tabs]', el).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $$('[data-tabs] button', el).forEach(x => x.classList.toggle('on', x === b)); $$('[data-pane]', el).forEach(p => { p.hidden = p.dataset.pane !== b.dataset.t; }); if (b.dataset.t === 'lab') this.loadLab(el); if (b.dataset.t === 'tarif') this.loadTarif(el); });
     $('[data-addpoli]', el).addEventListener('click', () => this.formPoli(el, null));
     $('[data-addlab]', el).addEventListener('click', () => this.formLab(el, null));
+    $('[data-addtarif]', el).addEventListener('click', () => this.formTarif(el, null));
+    $('[data-tarif]', el).addEventListener('click', e => {
+      const b = e.target.closest('[data-edit]'); if (b) return this.formTarif(el, el._tarif.find(x => x.kode === b.dataset.edit));
+      const h = e.target.closest('[data-del]'); if (h) confirmDlg('Hapus tarif ini? Tagihan yang sudah dibuat tidak berubah.', 'Hapus', true).then(async ok => { if (!ok) return; const r = await api('tarifHapus', { kode: h.dataset.del }); if (!r.success) return toast(r.message, 'err'); toast(r.message); await refreshBoot(); this.loadTarif(el); });
+    });
     $('[data-poli]', el).addEventListener('click', e => { const b = e.target.closest('[data-edit]'); if (b) this.formPoli(el, App.boot.poli.find(p => p.kode === b.dataset.edit)); const o = e.target.closest('[data-off]'); if (o) this.nonaktif(el, o.dataset.off); });
     $('[data-lab]', el).addEventListener('click', e => {
       const b = e.target.closest('[data-edit]'); if (b) return this.formLab(el, el._lab.find(p => p.kode === b.dataset.edit));
@@ -179,6 +187,27 @@ registerPage('master', {
       actions: [{ label: 'Batal' }, { label: 'Simpan', cls: 'btn-primary', icon: 'save', close: false, onClick: async m => {
         const g = n => $('[name="' + n + '"]', m).value; const r = await api('poliSimpan', { kode: g('kode'), nama: g('nama'), prefix: g('prefix'), ruang: g('ruang'), alur: g('alur'), aktif: 'Ya' });
         if (!r.success) { toast(r.message, 'err'); return false; } toast(r.message); closeModal(); await refreshBoot(); this.renderPoli(el); } }] });
+  },
+  async loadTarif(el) {
+    const r = await api('tarifList'), box = $('[data-tarif]', el);
+    if (!r.success) { box.innerHTML = retryBox(r.message); return; }
+    el._tarif = r.data;
+    box.innerHTML = r.data.length ? '<table class="tbl"><thead><tr><th>Kode</th><th>Kategori</th><th>Nama</th><th>Poli</th><th class="r">Harga</th><th>Otomatis</th><th>Status</th><th class="r">Aksi</th></tr></thead><tbody>' + r.data.map(x => '<tr><td class="mono">' + esc(x.kode) + '</td><td>' + badge(x.kategori, 'ai') + '</td><td><b>' + esc(x.nama) + '</b></td><td>' + esc(x.poli ? nameOfPoli(x.poli) : 'Semua poli') + '</td><td class="r"><b>' + esc(rupiah(x.harga)) + '</b></td><td>' + (x.otomatis === 'Ya' ? badge('Setiap tagihan', 'warn') : '—') + '</td><td>' + badge(x.aktif === 'Ya' ? 'Aktif' : 'Nonaktif', x.aktif === 'Ya' ? 'ok' : 'mut') + '</td><td class="r"><div class="acts"><button class="icon-btn" data-edit="' + esc(x.kode) + '" aria-label="Ubah">' + ic('edit') + '</button><button class="icon-btn" data-del="' + esc(x.kode) + '" aria-label="Hapus">' + ic('delete') + '</button></div></td></tr>').join('') + '</tbody></table>' : emptyBox('payments', 'Belum ada tarif', 'Jalankan migrasiKeV3 atau klik “Tambah Tarif”.');
+  },
+  formTarif(el, x) {
+    x = x || { kode: '', kategori: 'TINDAKAN', nama: '', poli: '', harga: 0, aktif: 'Ya', otomatis: 'Tidak' };
+    const opt = (v, l, cur) => '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + l + '</option>';
+    modal({ title: x.kode ? 'Ubah Tarif' : 'Tambah Tarif', body: '<div class="form-grid"><div class="field"><label>Kode (kosongkan = otomatis)</label><input name="kode" value="' + esc(x.kode) + '"' + (x.kode ? ' readonly' : '') + ' maxlength="20"></div>' +
+      '<div class="field"><label>Kategori *</label><select name="kategori">' + opt('KONSULTASI', 'Konsultasi (per poli)', x.kategori) + opt('TINDAKAN', 'Tindakan (dipilih dokter/bidan)', x.kategori) + opt('ADMIN', 'Administrasi', x.kategori) + opt('LAINNYA', 'Lainnya', x.kategori) + '</select></div>' +
+      '<div class="field span2"><label>Nama layanan *</label><input name="nama" value="' + esc(x.nama) + '" placeholder="Contoh: Nebulizer"></div>' +
+      '<div class="field"><label>Berlaku di poli</label><select name="poli"><option value="">Semua poli</option>' + (App.boot.poli || []).map(p => opt(p.kode, p.nama, x.poli)).join('') + '</select></div>' +
+      '<div class="field"><label>Harga (Rp) *</label><input name="harga" type="number" min="0" value="' + esc(x.harga) + '"></div>' +
+      '<div class="field"><label>Status</label><select name="aktif">' + opt('Ya', 'Aktif', x.aktif) + opt('Tidak', 'Nonaktif', x.aktif) + '</select></div>' +
+      '<label class="chk span2"><input type="checkbox" name="otomatis"' + (x.otomatis === 'Ya' ? ' checked' : '') + '> Tambahkan otomatis ke setiap tagihan (mis. biaya administrasi)</label></div><p class="muted">Konsultasi: isi poli agar tarif tepat per poli; tanpa poli = berlaku untuk poli yang belum punya tarif sendiri.</p>',
+      actions: [{ label: 'Batal' }, { label: 'Simpan', cls: 'btn-primary', icon: 'save', close: false, onClick: async m => {
+        const g = n => $('[name="' + n + '"]', m).value;
+        const r = await api('tarifSimpan', { kode: g('kode'), kategori: g('kategori'), nama: g('nama'), poli: g('poli'), harga: g('harga'), aktif: g('aktif'), otomatis: $('[name="otomatis"]', m).checked ? 'Ya' : 'Tidak' });
+        if (!r.success) { toast(r.message, 'err'); return false; } toast(r.message); closeModal(); await refreshBoot(); this.loadTarif(el); } }] });
   },
   async loadLab(el) {
     const r = await api('labMaster'); if (!r.success) { $('[data-lab]', el).innerHTML = retryBox(r.message); return; }
@@ -204,7 +233,7 @@ registerPage('master', {
 /* ============================================================
    PENGGUNA
    ============================================================ */
-const PERAN_LABEL = { ADMIN: 'Admin', LOKET: 'Petugas Loket', PERAWAT: 'Perawat', DOKTER: 'Dokter', BIDAN: 'Bidan', LAB: 'Petugas Laboratorium', FARMASI: 'Apoteker / Farmasi' };
+const PERAN_LABEL = { ADMIN: 'Admin', LOKET: 'Petugas Loket', PERAWAT: 'Perawat', DOKTER: 'Dokter', BIDAN: 'Bidan', LAB: 'Petugas Laboratorium', KASIR: 'Kasir', FARMASI: 'Apoteker / Farmasi' };
 registerPage('pengguna', {
   title: 'Manajemen Pengguna', icon: 'manage_accounts', roles: [],
   template() { return '<div class="page-h"><div><h1>Manajemen Pengguna</h1><p>Akun dan hak akses tiap peran. Nonaktifkan akun yang tidak dipakai lagi.</p></div><button class="btn btn-primary" data-add>' + ic('person_add') + 'Tambah Pengguna</button></div><section class="card"><div class="table-wrap" data-list>' + skeleton(3) + '</div></section>'; },
@@ -268,7 +297,7 @@ registerPage('pengaturan', {
     const r = await api('configGet'); const box = $('[data-form]', el);
     if (!r.success) { box.innerHTML = retryBox(r.message); return; }
     const c = r.data, f = (n, l, v, extra, hint) => '<div class="field ' + (extra || '') + '"><label>' + l + '</label>' + (n === 'PENGUMUMAN' ? '<textarea name="' + n + '" rows="2">' + esc(v) + '</textarea>' : '<input name="' + n + '" value="' + esc(v) + '">') + (hint ? '<small class="muted">' + hint + '</small>' : '') + '</div>';
-    box.innerHTML = '<div class="form-grid">' + f('NAMA_KLINIK', 'Nama klinik', c.NAMA_KLINIK) + f('TELP_KLINIK', 'Telepon', c.TELP_KLINIK) + f('ALAMAT_KLINIK', 'Alamat', c.ALAMAT_KLINIK, 'span2') + f('PENGUMUMAN', 'Teks pengumuman di layar TV', c.PENGUMUMAN, 'span2') + f('FRONTEND_URL', 'URL situs ini (untuk QR verifikasi dokumen)', c.FRONTEND_URL, 'span2', 'Contoh: https://namaanda.github.io/erm-klinik/ — QR pada dokumen PDF akan membuka halaman verifikasi keaslian.') + '</div><div class="acts"><button class="btn btn-primary" data-save>' + ic('save') + 'Simpan Pengaturan</button></div>';
+    box.innerHTML = '<div class="form-grid">' + f('NAMA_KLINIK', 'Nama klinik', c.NAMA_KLINIK) + f('TELP_KLINIK', 'Telepon', c.TELP_KLINIK) + f('ALAMAT_KLINIK', 'Alamat', c.ALAMAT_KLINIK, 'span2') + f('PENGUMUMAN', 'Teks pengumuman di layar TV', c.PENGUMUMAN, 'span2') + f('FRONTEND_URL', 'URL situs ini (untuk QR verifikasi dokumen)', c.FRONTEND_URL, 'span2', 'Contoh: https://namaanda.github.io/erm-klinik/ — QR pada dokumen PDF akan membuka halaman verifikasi keaslian.') + '<div class="field span2"><label>Kasir & pembayaran</label><select name="KASIR_AKTIF"><option value="Ya"' + (c.KASIR_AKTIF !== 'Tidak' ? ' selected' : '') + '>Aktif — pasien non-BPJS membayar di kasir sebelum farmasi</option><option value="Tidak"' + (c.KASIR_AKTIF === 'Tidak' ? ' selected' : '') + '>Nonaktif — tanpa kasir (alur lama)</option></select><small class="muted">Pasien BPJS selalu langsung ke farmasi.</small></div></div><div class="acts"><button class="btn btn-primary" data-save>' + ic('save') + 'Simpan Pengaturan</button></div>';
     this.muatKios(el);
     $('[data-save]', el).onclick = e => busy(e.currentTarget, async () => {
       const d = {}; $$('[name]', box).forEach(i => { d[i.name] = i.value; });

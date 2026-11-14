@@ -12,6 +12,7 @@ js/core.js          ← API, cache, router, komponen UI
 js/pages-*.js       ← halaman: loket, perawat, dokter, lab, farmasi, admin
 js/tv.js            ← layar antrian TV & verifikasi dokumen
 js/kios.js          ← kios ambil nomor (layar sentuh pasien)
+js/pages-kasir.js   ← kasir & pembayaran (tagihan, piutang, laporan, tutup kas)
 js/app.js           ← login & kerangka aplikasi
 ```
 

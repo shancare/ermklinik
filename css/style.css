@@ -233,3 +233,22 @@ body.kiosk-mode { background: #f4fbfa; overflow: hidden; }
 .ks-f { display: flex; gap: 10px; align-items: center; justify-content: center; color: var(--ink2); font-size: clamp(13px, 1.4vw, 18px); text-align: center; } .ks-err { display: grid; gap: 8px; justify-items: center; text-align: center; color: var(--mut); } .ks-err .ms { font-size: 64px; color: var(--err); } .ks-err b { font: 700 clamp(20px, 2.4vw, 32px) var(--f-h); color: var(--ink); }
 @media (max-width: 720px) { .kios { padding: 14px; } .ks-grid, .ks-grid.n3, .ks-grid.n5, .ks-grid.n6 { grid-template-columns: 1fr 1fr; gap: 10px; } .ks-poli { min-height: 140px; padding: 14px 8px; border-radius: 20px; } .ks-ic { width: 48px; height: 48px; font-size: 24px; } body.kiosk-mode { overflow: auto; } .kios { height: auto; min-height: 100dvh; } }
 @media (max-width: 900px) { .lq { grid-template-columns: auto 1fr; } .lq .acts { grid-column: 1 / -1; } .seg3 { grid-template-columns: 1fr; } }
+
+/* ============================================================
+   v3 — kasir & pembayaran
+   ============================================================ */
+.kpis.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1180px) { .kpis.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.lab-opt .qty { width: 64px; margin-left: auto; padding: 6px 8px; min-height: 36px; text-align: center; }
+.bill td { vertical-align: top; } .bill td small { display: block; }
+.totals { display: grid; gap: 8px; margin-left: auto; width: min(460px, 100%); }
+.totals > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; } .totals span { color: var(--ink2); }
+.totals .diskon { display: grid; grid-template-columns: auto 110px 1fr auto; gap: 8px; align-items: center; } .totals .diskon input { min-height: 38px; padding: 6px 10px; }
+.totals .grand { border-top: 2px dashed var(--line); padding-top: 10px; } .totals .grand span { font: 800 14px var(--f-h); letter-spacing: .08em; } .totals .grand b { font: 800 32px var(--f-h); color: var(--pri); }
+.pay-methods { display: flex; flex-wrap: wrap; gap: 8px; } .pm { border: 2px solid var(--line2); background: var(--s-low); border-radius: 12px; padding: 11px 18px; font-weight: 700; min-height: 46px; } .pm.on { background: var(--ok-l); border-color: var(--pri); color: var(--pri-d); } .pm[data-m="PIUTANG"].on { background: var(--ter-l); border-color: var(--ter); color: #2f2ebe; }
+.quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.change { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; background: var(--s-low); border-radius: 14px; padding: 12px 16px; min-height: 52px; } .change span { color: var(--ink2); font-weight: 600; } .change b { font: 800 26px var(--f-h); } .change b.ok { color: #15803d; } .change b.err { color: var(--err); }
+.big-change { display: grid; gap: 6px; text-align: center; padding: 10px 0; } .big-change span { color: var(--ink2); font-weight: 600; } .big-change b { font: 800 clamp(40px, 9vw, 64px) var(--f-h); color: #15803d; }
+.kas-r { display: grid; gap: 8px; } .kas-r > div { display: flex; justify-content: space-between; gap: 10px; background: var(--s-low); border-radius: 12px; padding: 10px 14px; } .kas-r b { font: 700 16px var(--f-h); }
+.tbl tfoot td { border-top: 2px solid var(--line); background: var(--s-low); }
+@media (max-width: 900px) { .totals .diskon { grid-template-columns: 1fr 1fr; } .totals .diskon span, .totals .diskon button { grid-column: 1 / -1; } }

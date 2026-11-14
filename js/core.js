@@ -174,7 +174,7 @@ function statusBadge(status) {
   const x = m[status] || ['mut', 'info'];
   return badge(status, x[0], x[1]);
 }
-const TAHAP_LABEL = { Loket: 'Loket', Perawat: 'Perawat', Dokter: 'Dokter', Lab: 'Laboratorium', Farmasi: 'Farmasi', Selesai: 'Selesai' };
+const TAHAP_LABEL = { Loket: 'Loket', Perawat: 'Perawat', Dokter: 'Dokter', Lab: 'Laboratorium', Kasir: 'Kasir', Farmasi: 'Farmasi', Selesai: 'Selesai' };
 function accentOf(r) { if (r.prioritas) return 'rose'; if (r.tahap === 'Selesai') return 'emerald'; if (r.status === 'Diproses' || r.status === 'Dipanggil') return 'teal'; return 'amber'; }
 function alergiChip(a) { return a ? '<span class="badge b-err" title="Riwayat alergi">' + ic('warning') + 'Alergi: ' + esc(a) + '</span>' : ''; }
 
@@ -197,8 +197,8 @@ async function cetakDokumen(btn, data) {
 
 /* ---------- halaman & router ---------- */
 function registerPage(name, def) { App.pages[name] = Object.assign({ roles: null, nav: true, icon: 'circle' }, def); App.order.push(name); }
-const ADMIN_ORDER = ['dashboard', 'pendaftaran', 'perawat', 'dokter', 'lab', 'farmasi', 'layar', 'master', 'pengguna', 'pengaturan'];
-const DEFAULT_PAGE = { ADMIN: 'dashboard', LOKET: 'pendaftaran', PERAWAT: 'perawat', DOKTER: 'dokter', BIDAN: 'dokter', LAB: 'lab', FARMASI: 'farmasi' };
+const ADMIN_ORDER = ['dashboard', 'pendaftaran', 'perawat', 'dokter', 'lab', 'kasir', 'farmasi', 'layar', 'master', 'pengguna', 'pengaturan'];
+const DEFAULT_PAGE = { ADMIN: 'dashboard', LOKET: 'pendaftaran', PERAWAT: 'perawat', DOKTER: 'dokter', BIDAN: 'dokter', LAB: 'lab', KASIR: 'kasir', FARMASI: 'farmasi' };
 function pagesFor(role) {
   const list = App.order.filter(n => { const p = App.pages[n]; return p.nav !== false && (role === 'ADMIN' || !p.roles || p.roles.indexOf(role) > -1); });
   return role === 'ADMIN' ? list.sort((a, b) => ADMIN_ORDER.indexOf(a) - ADMIN_ORDER.indexOf(b)) : list;

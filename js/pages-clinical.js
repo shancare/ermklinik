@@ -8,6 +8,9 @@ function alergiCocok(alergi, nama) {
   return tok.find(t => n.indexOf(t.split(' ')[0]) > -1) || '';
 }
 function flagKind(f) { return f === 'Normal' ? 'ok' : f === 'Rendah' ? 'info' : f ? 'err' : 'mut'; }
+function loadTarif(el) {
+  return swr('tarif', 'tarifList', {}, d => { App.tarif = d; const pg = $('.page[data-page="dokter"]'); if (pg && pg._st && pg._st.data) App.pages.dokter.renderLayanan(pg); }, { fresh: 300000, silent: true });
+}
 function loadObat(force) {
   return swr('obat', 'obatList', {}, d => { App.obat = d; const dl = $('#dl-obat'); if (dl) dl.innerHTML = d.map(o => '<option value="' + esc(o.nama) + '">' + esc(o.kategori || '') + ' • stok ' + o.stok + ' ' + esc(o.satuan) + '</option>').join(''); }, { fresh: 120000, force: force, silent: true });
 }
@@ -39,7 +42,7 @@ registerPage('dokter', {
     det.addEventListener('input', e => this.input(el, e));
     det.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-icd]')) { e.preventDefault(); this.tambahDx(el, e.target.value.trim(), true); } });
   },
-  show(el, param) { this.load(el, false); loadObat(false); Poll.set('dokter', () => this.load(el, true, true), 15000, 60000); if (param && param !== el._st.sel) this.pilih(el, param); },
+  show(el, param) { this.load(el, false); loadObat(false); loadTarif(el); Poll.set('dokter', () => this.load(el, true, true), 15000, 60000); if (param && param !== el._st.sel) this.pilih(el, param); },
   async load(el, force, silent) {
     await swr('antrian:dokter', 'antrianList', { tahap: 'Dokter' }, d => { el._st.rows = d.rows; this.renderList(el); }, { fresh: 15000, force, silent, onError: r => { $('[data-list]', el).innerHTML = retryBox(r.message); } });
   },
@@ -56,7 +59,8 @@ registerPage('dokter', {
     const pem = r.data.pem, an = pem.anamnesis || {};
     st.dx = (pem.diagnosis || []).slice();
     st.resep = r.data.resep ? r.data.resep.items.map(x => Object.assign({}, x)) : [];
-    st.panel = {}; st.editTTV = false;
+    st.panel = {}; st.editTTV = false; st.layanan = {};
+    (r.data.pem.layanan || []).forEach(l => { st.layanan[l.kode] = l.qty; });
     const row = (st.rows || []).find(x => x.id === id);
     if (row && row.status === 'Dipanggil') api('mulai', { id }).then(() => clearDataCache());
     this.renderDetail(el, an);
@@ -88,6 +92,7 @@ registerPage('dokter', {
         '<div class="field"><label><span class="soap">P</span> Plan / Tindakan & edukasi</label><textarea name="P" rows="3">' + esc(pem.P || '') + '</textarea></div>' +
         '<div class="field"><label>Catatan dokter</label><input name="catatan" value="' + esc(pem.catatan || '') + '"></div></section>' +
       '<div class="col">' +
+      (App.boot.kasir ? '<section class="card"><div class="card-h">' + ic('vaccines') + '<div><h2>Tindakan & Layanan</h2><p>Dipilih di sini agar masuk tagihan kasir</p></div></div><div class="lab-opts" data-layanan></div></section>' : '') +
       '<section class="card"><div class="card-h">' + ic('biotech') + '<div><h2>Order Laboratorium</h2></div></div>' +
         '<div class="lab-opts">' + (App.boot.panel || []).map(x => '<label class="lab-opt"><input type="checkbox" data-panel="' + esc(x.kode) + '"><span><b>' + esc(x.nama) + '</b><small>' + esc(x.parameter.slice(0, 5).join(', ')) + '</small></span></label>').join('') + '</div>' +
         '<label class="chk danger"><input type="checkbox" name="cito"> ' + ic('bolt') + 'CITO (segera)</label><div class="field"><input name="catlab" placeholder="Catatan klinis untuk lab (opsional)"></div>' +
@@ -101,7 +106,13 @@ registerPage('dokter', {
         '<button class="btn btn-ghost" data-do="simpan">' + ic('save') + 'Simpan</button>' +
         '<button class="btn btn-indigo" data-do="lab">' + ic('biotech') + 'Kirim ke Laboratorium</button>' +
         '<button class="btn btn-primary" data-do="selesai">' + ic('task_alt') + 'Selesaikan Kunjungan</button></div></div>';
-    this.renderTTV(el); this.renderDx(el); this.renderResep(el);
+    this.renderTTV(el); this.renderDx(el); this.renderResep(el); this.renderLayanan(el);
+  },
+  renderLayanan(el) {
+    const st = el._st, box = $('[data-layanan]', el); if (!box || !st.data) return;
+    if (!App.tarif) { box.innerHTML = skeleton(1); return; }
+    const k = st.data.kunjungan, list = App.tarif.filter(t => t.kategori === 'TINDAKAN' && (!t.poli || t.poli === k.poli));
+    box.innerHTML = list.length ? list.map(t => { const on = st.layanan[t.kode] != null; return '<label class="lab-opt"><input type="checkbox" data-lay="' + esc(t.kode) + '"' + (on ? ' checked' : '') + '><span><b>' + esc(t.nama) + '</b></span><input class="qty" type="number" min="1" max="20" data-layq="' + esc(t.kode) + '" value="' + (on ? st.layanan[t.kode] : 1) + '"' + (on ? '' : ' hidden') + ' aria-label="Jumlah"></label>'; }).join('') : '<p class="muted">Belum ada tindakan pada master tarif untuk poli ini.</p>';
   },
   /** TTV: tampil (dari perawat) atau isian ringkas bila pasien datang langsung ke pemeriksa. */
   renderTTV(el) {
@@ -157,6 +168,8 @@ registerPage('dokter', {
   },
   input(el, e) {
     const st = el._st, t = e.target;
+    if (t.matches('[data-lay]')) { const q = $('[data-layq="' + t.dataset.lay + '"]', el); if (t.checked) st.layanan[t.dataset.lay] = Math.max(1, Number(q.value) || 1); else delete st.layanan[t.dataset.lay]; q.hidden = !t.checked; return; }
+    if (t.matches('[data-layq]')) { if (st.layanan[t.dataset.layq] != null) st.layanan[t.dataset.layq] = Math.max(1, Math.min(20, Number(t.value) || 1)); return; }
     if (t.matches('[data-icd]')) {
       const q = t.value.trim().toLowerCase(), box = $('[data-icdr]', el);
       if (q.length < 2) { box.hidden = true; return; }
@@ -176,7 +189,7 @@ registerPage('dokter', {
   },
   collect(el) {
     const st = el._st, n = x => ($('[name="' + x + '"]', el) || {}).value || '';
-    return { id: st.sel, S: n('S').trim(), O: n('O').trim(), P: n('P').trim(), catatan: n('catatan').trim(), diagnosis: st.dx, resep: st.resep.filter(o => String(o.nama).trim()).map(o => ({ kode: o.kode || '', nama: String(o.nama).trim(), dosis: o.dosis || '', aturan: o.aturan || '', jumlah: o.jumlah, satuan: o.satuan || '', racikan: !!o.racikan })) };
+    return { id: st.sel, S: n('S').trim(), O: n('O').trim(), P: n('P').trim(), catatan: n('catatan').trim(), diagnosis: st.dx, layanan: App.boot.kasir ? Object.keys(st.layanan).map(k => ({ kode: k, qty: st.layanan[k] })) : undefined, resep: st.resep.filter(o => String(o.nama).trim()).map(o => ({ kode: o.kode || '', nama: String(o.nama).trim(), dosis: o.dosis || '', aturan: o.aturan || '', jumlah: o.jumlah, satuan: o.satuan || '', racikan: !!o.racikan })) };
   },
   async simpan(el, diam) {
     const r = await api('simpanDokter', this.collect(el));
@@ -227,7 +240,7 @@ registerPage('dokter', {
         const r = await api('selesaiDokter', { id: st.sel });
         if (!r.success) return toast(r.message, 'err');
         toast(r.message); clearDataCache(); clearTimeout(this._rt); st.sel = ''; st.data = null;
-        $('[data-detail]', el).innerHTML = emptyBox('task_alt', 'Kunjungan selesai', r.data.ke === 'Farmasi' ? 'Resep diteruskan ke Farmasi.' : 'Pilih pasien berikutnya.');
+        $('[data-detail]', el).innerHTML = emptyBox('task_alt', 'Kunjungan selesai', r.data.ke === 'Kasir' ? 'Pasien diarahkan ke Kasir.' : r.data.ke === 'Farmasi' ? 'Resep diteruskan ke Farmasi.' : 'Pilih pasien berikutnya.');
         this.load(el, true, true);
       }
     });

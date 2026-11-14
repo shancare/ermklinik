@@ -2,7 +2,7 @@
 /* ============================================================
    Pengendali aplikasi: login, kerangka, navigasi, profil
    ============================================================ */
-const PERAN_NAMA = { ADMIN: 'Administrator', LOKET: 'Petugas Loket', PERAWAT: 'Perawat', DOKTER: 'Dokter', BIDAN: 'Bidan', LAB: 'Petugas Laboratorium', FARMASI: 'Apoteker / Farmasi' };
+const PERAN_NAMA = { ADMIN: 'Administrator', LOKET: 'Petugas Loket', PERAWAT: 'Perawat', DOKTER: 'Dokter', BIDAN: 'Bidan', LAB: 'Petugas Laboratorium', KASIR: 'Kasir', FARMASI: 'Apoteker / Farmasi' };
 
 function showLogin() {
   $('#shell').hidden = true; $('#login').hidden = false; document.body.classList.remove('in-app');
