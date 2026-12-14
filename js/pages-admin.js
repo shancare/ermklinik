@@ -268,6 +268,7 @@ registerPage('pengaturan', {
   title: 'Pengaturan', icon: 'settings', roles: [],
   template() {
     return '<div class="page-h"><div><h1>Pengaturan Klinik</h1><p>Identitas klinik untuk kop dokumen & layar TV.</p></div></div><section class="card"><div data-form>' + skeleton(3) + '</div></section>' +
+      '<section class="card"><div class="card-h">' + ic('badge') + '<div><h2>Logo Klinik</h2><p>Tampil di kop semua dokumen PDF (kartu berobat, resep, surat, hasil lab, kuitansi)</p></div></div><div data-logo>' + skeleton(1) + '</div></section>' +
       '<section class="card"><div class="card-h">' + ic('confirmation_number') + '<div><h2>Kios Ambil Nomor Antrian</h2><p>Halaman layar sentuh untuk pasien (tablet / PC di dekat pintu masuk)</p></div></div><div data-kios>' + skeleton(1) + '</div></section>' +
       '<section class="card"><div class="card-h">' + ic('speed') + '<div><h2>Diagnostik kecepatan</h2><p>Waktu respons server pada sesi ini (untuk menelusuri masalah lambat)</p></div><button class="btn btn-ghost btn-sm" data-perf>' + ic('refresh') + 'Muat</button></div><div data-perfout class="muted">Klik “Muat”.</div></section>';
   },
@@ -277,6 +278,43 @@ registerPage('pengaturan', {
       const avg = (a, k) => { const v = a.map(x => x[k]).filter(x => x != null); return v.length ? Math.round(v.reduce((x, y) => x + y, 0) / v.length) : '—'; };
       $('[data-perfout]', el).innerHTML = '<table class="tbl sm"><thead><tr><th>Aksi</th><th class="r">Panggilan</th><th class="r">Total (ms)</th><th class="r">Server (ms)</th><th class="r">Jaringan (ms)</th></tr></thead><tbody>' + Object.keys(by).map(k => '<tr><td>' + esc(k) + '</td><td class="r">' + by[k].length + '</td><td class="r">' + avg(by[k], 'total') + '</td><td class="r">' + avg(by[k], 'server') + '</td><td class="r">' + avg(by[k], 'net') + '</td></tr>').join('') + '</tbody></table>';
     });
+  },
+  /** Kecilkan gambar ke maks. 400 px lalu ubah ke PNG (base64 tanpa awalan). */
+  siapkanLogo(file) {
+    return new Promise((res, rej) => {
+      const img = new Image(), u = URL.createObjectURL(file);
+      img.onload = () => {
+        const sk = Math.min(1, 400 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * sk)); c.height = Math.max(1, Math.round(img.height * sk));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(u); res(c.toDataURL('image/png').split(',')[1]);
+      };
+      img.onerror = () => { URL.revokeObjectURL(u); rej(new Error('Gambar tidak bisa dibaca. Gunakan berkas PNG atau JPG.')); };
+      img.src = u;
+    });
+  },
+  async muatLogo(el) {
+    const box = $('[data-logo]', el), r = await api('logoGet');
+    if (!r.success) { box.innerHTML = retryBox(r.message); return; }
+    const ada = r.data && r.data.ada;
+    box.innerHTML = '<div class="logo-row" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">' +
+      '<div style="min-width:120px;min-height:64px;display:flex;align-items:center;justify-content:center;border:1px dashed #CBD5E1;border-radius:12px;padding:8px;background:#fff">' +
+      (ada ? '<img src="' + r.data.uri + '" alt="Logo klinik" style="max-height:64px;max-width:200px">' : '<span class="muted">Belum ada logo</span>') + '</div>' +
+      '<div class="acts"><label class="btn btn-primary btn-sm" style="cursor:pointer">' + ic('upload') + (ada ? 'Ganti logo' : 'Unggah logo') + '<input type="file" data-logofile accept="image/png,image/jpeg" hidden></label>' +
+      (ada ? '<button class="btn btn-ghost btn-sm" data-logohapus>' + ic('delete') + 'Hapus logo</button>' : '') + '</div></div>' +
+      '<p class="muted" style="font-size:12px">Gunakan PNG berlatar transparan (persegi atau melebar). Gambar otomatis dikecilkan. Berlaku untuk dokumen yang dicetak setelah logo disimpan.</p>';
+    $('[data-logofile]', box).onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      try {
+        const s = await this.siapkanLogo(f), x = await api('logoSimpan', { base64: s });
+        if (!x.success) return toast(x.message, 'err'); toast(x.message); this.muatLogo(el);
+      } catch (err) { toast(err.message, 'err'); }
+    };
+    const h = $('[data-logohapus]', box);
+    if (h) h.onclick = async () => {
+      if (!(await confirmDlg('Hapus logo klinik? Dokumen berikutnya akan tampil tanpa logo.', 'Hapus', true))) return;
+      const x = await api('logoHapus'); if (!x.success) return toast(x.message, 'err'); toast(x.message); this.muatLogo(el);
+    };
   },
   async muatKios(el) {
     const box = $('[data-kios]', el), r = await api('kiosInfo');
@@ -298,7 +336,7 @@ registerPage('pengaturan', {
     if (!r.success) { box.innerHTML = retryBox(r.message); return; }
     const c = r.data, f = (n, l, v, extra, hint) => '<div class="field ' + (extra || '') + '"><label>' + l + '</label>' + (n === 'PENGUMUMAN' ? '<textarea name="' + n + '" rows="2">' + esc(v) + '</textarea>' : '<input name="' + n + '" value="' + esc(v) + '">') + (hint ? '<small class="muted">' + hint + '</small>' : '') + '</div>';
     box.innerHTML = '<div class="form-grid">' + f('NAMA_KLINIK', 'Nama klinik', c.NAMA_KLINIK) + f('TELP_KLINIK', 'Telepon', c.TELP_KLINIK) + f('ALAMAT_KLINIK', 'Alamat', c.ALAMAT_KLINIK, 'span2') + f('PENGUMUMAN', 'Teks pengumuman di layar TV', c.PENGUMUMAN, 'span2') + f('FRONTEND_URL', 'URL situs ini (untuk QR verifikasi dokumen)', c.FRONTEND_URL, 'span2', 'Contoh: https://namaanda.github.io/erm-klinik/ — QR pada dokumen PDF akan membuka halaman verifikasi keaslian.') + '<div class="field span2"><label>Kasir & pembayaran</label><select name="KASIR_AKTIF"><option value="Ya"' + (c.KASIR_AKTIF !== 'Tidak' ? ' selected' : '') + '>Aktif — pasien non-BPJS membayar di kasir sebelum farmasi</option><option value="Tidak"' + (c.KASIR_AKTIF === 'Tidak' ? ' selected' : '') + '>Nonaktif — tanpa kasir (alur lama)</option></select><small class="muted">Pasien BPJS selalu langsung ke farmasi.</small></div></div><div class="acts"><button class="btn btn-primary" data-save>' + ic('save') + 'Simpan Pengaturan</button></div>';
-    this.muatKios(el);
+    this.muatKios(el); this.muatLogo(el);
     $('[data-save]', el).onclick = e => busy(e.currentTarget, async () => {
       const d = {}; $$('[name]', box).forEach(i => { d[i.name] = i.value; });
       const s = await api('configSimpan', d); if (!s.success) return toast(s.message, 'err'); toast(s.message); await refreshBoot();
