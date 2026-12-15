@@ -2,11 +2,21 @@
 /* ============================================================
    LAYAR ANTRIAN TV — publik, tanpa login, tanpa data medis.
    Dibuka lewat  index.html?layar=ID  (profil diatur Admin).
-   Pembaruan tiap 5 detik; suara panggilan memakai Web Speech (id-ID).
+   Pembaruan tiap 5 detik.
+
+   SUARA PANGGILAN (dua mode, dipilih otomatis):
+   1) "bicara"   : Web Speech (id-ID) — bila browser punya suara Indonesia.
+   2) "rekaman"  : memutar klip audio di folder audio/ (huruf, angka, tujuan) berurutan.
+                   Dipakai bila browser Smart TV tidak punya suara bicara.
+   Paksa salah satu lewat alamat:  &suara=rekaman  atau  &suara=bicara
+   Suara aktif dengan menekan tombol APA PUN pada remote / klik / sentuh (sekali).
    ============================================================ */
-const TV = { id: '', data: null, lastKey: null, soundOn: false, fails: 0, sig: '', ctx: null };
+const TV = { id: '', data: null, lastKey: null, soundOn: false, fails: 0, sig: '', ctx: null, audio: null, seq: 0, mode: '', hasIdVoice: false };
 const TV_ICON = { Loket: 'badge', Perawat: 'monitor_heart', Dokter: 'stethoscope', Lab: 'biotech', Kasir: 'payments', Farmasi: 'local_pharmacy' };
 const ANGKA = ['nol', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan'];
+const AUDIO_DIR = 'audio/';
+const KLIP_AREA = { Loket: ['loket-pendaftaran'], Perawat: ['ruang-triase-perawat'], Lab: ['laboratorium'], Kasir: ['loket-kasir'], Farmasi: ['loket-farmasi'] };
+const KLIP_POLI = ['umum', 'gigi', 'anak', 'kia'];
 
 function startTV(id) {
   TV.id = id;
@@ -21,6 +31,7 @@ function startTV(id) {
     '<main class="tv-m"><section class="tv-call" data-call></section><section class="tv-grid" data-grid></section></main>' +
     '<footer class="tv-f"><span class="tag">' + ic('campaign') + 'PENGUMUMAN</span><div class="marq"><span data-ann></span></div></footer>';
   $('[data-snd]', root).addEventListener('click', toggleSuara);
+  siapkanSuara();
   tick(); setInterval(tick, 1000);
   muatTV(); (function loop() { setTimeout(() => { muatTV().finally(loop); }, TV.fails > 5 ? 20000 : 5000); })();
 }
@@ -53,7 +64,6 @@ function renderTV(d) {
   if (!d.layar.suara) { snd.querySelector('span').textContent = 'Suara mati (diatur admin)'; TV.soundOn = false; snd.classList.remove('on'); }
   const p = d.panggilan, call = $('[data-call]');
   if (p) {
-    const parts = p.no.split('-');
     call.innerHTML = '<div class="tv-call-h"><i class="dot"></i>PANGGILAN SUARA BERLANGSUNG<span class="tv-ke">Panggilan ke-' + p.ke + '</span></div><div class="tv-lbl">NOMOR ANTRIAN</div><div class="tv-no pulse">' + esc(p.no) + '</div><div class="tv-hint">Silakan menuju ' + esc(p.tujuan) + '</div>' +
       '<div class="tv-dest">' + ic(TV_ICON[p.area] || 'place') + '<div><small>TUJUAN LAYANAN</small><b>' + esc(p.tujuan) + '</b>' + (p.sub ? '<span>' + esc(p.sub) + '</span>' : '') + '</div></div>';
   } else {
@@ -77,33 +87,109 @@ function panelHtml(pn) {
   return '<article class="tv-p a-' + pn.area + '"><header><i>' + ic(ic0) + '</i><div><h2>' + esc(pn.judul) + '</h2></div><span class="tv-cnt">' + pn.menunggu + ' menunggu</span></header><div class="tv-pm">' + main + '</div>' +
     '<footer><small>ANTRIAN SELANJUTNYA</small><div class="tv-nx">' + (pn.berikutnya.length ? pn.berikutnya.map(n => '<span class="' + (n.dilewati ? 'skip' : '') + '"><small>' + esc(n.poli || (n.dilewati ? 'dilewati' : '')) + '</small>' + esc(n.no) + '</span>').join('') : '<span class="none">Tidak ada</span>') + '</div></footer></article>';
 }
+
+/* ---------- SUARA ---------- */
+function siapkanSuara() {
+  // Daftar suara dimuat tidak serentak di sebagian browser
+  if ('speechSynthesis' in window) {
+    const cek = () => { try { TV.hasIdVoice = speechSynthesis.getVoices().some(v => /^id/i.test(v.lang)); } catch (e) { TV.hasIdVoice = false; } };
+    cek();
+    try { speechSynthesis.addEventListener('voiceschanged', cek); } catch (e) { speechSynthesis.onvoiceschanged = cek; }
+  }
+  // Tombol APA PUN pada remote / klik / sentuhan mengaktifkan suara (sekali).
+  const buka = e => {
+    if (TV.soundOn) return;
+    const t = e && e.target;
+    if (t && t.closest && t.closest('[data-snd]')) return;       // tombolnya sendiri ditangani handler klik
+    const b = $('[data-snd]');
+    if (b && !b.disabled) toggleSuara();
+  };
+  ['keydown', 'click', 'touchstart', 'pointerdown'].forEach(ev => addEventListener(ev, buka, true));
+  const b = $('[data-snd]'); if (b) { try { b.focus(); } catch (e) {} }
+}
+function modeSuara() {
+  const q = new URLSearchParams(location.search).get('suara');
+  if (q === 'rekaman') return 'rekaman';
+  if (q === 'bicara') return 'bicara';
+  return ('speechSynthesis' in window && TV.hasIdVoice) ? 'bicara' : 'rekaman';
+}
+function labelSuara(teks) { const b = $('[data-snd]'); if (b) b.querySelector('span').textContent = teks; }
 function toggleSuara() {
   const b = $('[data-snd]');
-  if (b.disabled) return;
+  if (!b || b.disabled) return;
   TV.soundOn = !TV.soundOn; b.classList.toggle('on', TV.soundOn);
-  b.querySelector('span').textContent = TV.soundOn ? 'Suara Panggilan Aktif' : 'Aktifkan Suara';
-  if (TV.soundOn) {
-    try { TV.ctx = TV.ctx || new (window.AudioContext || window.webkitAudioContext)(); if (TV.ctx.state === 'suspended') TV.ctx.resume(); } catch (e) {}
-    chime(); setTimeout(() => bicara('Suara panggilan antrian aktif.'), 600);
-  } else if ('speechSynthesis' in window) speechSynthesis.cancel();
+  if (!TV.soundOn) {
+    TV.seq++; labelSuara('Aktifkan Suara');
+    if (TV.audio) { try { TV.audio.pause(); } catch (e) {} }
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    return;
+  }
+  TV.mode = modeSuara();
+  labelSuara(TV.mode === 'bicara' ? 'Suara Aktif (suara bicara)' : 'Suara Aktif (rekaman)');
+  try { TV.ctx = TV.ctx || new (window.AudioContext || window.webkitAudioContext)(); if (TV.ctx.state === 'suspended') TV.ctx.resume(); } catch (e) {}
+  if (TV.mode === 'bicara') { chime(); setTimeout(() => bicara('Suara panggilan antrian aktif.'), 600); }
+  else putarKlip(['ding', 'aktif']);        // juga "membuka kunci" elemen audio lewat interaksi pengguna
 }
+
+/** Nada ding-dong: WebAudio bila ada, jika tidak memakai klip. */
 function chime() {
   try {
-    const c = TV.ctx; if (!c) return; const t = c.currentTime;
+    const c = TV.ctx; if (!c) throw new Error('no ctx'); const t = c.currentTime;
     [[784, 0], [988, 0.25]].forEach(([f, d]) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.35, t + d + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.45); o.connect(g); g.connect(c.destination); o.start(t + d); o.stop(t + d + 0.5); });
-  } catch (e) {}
+  } catch (e) { putarKlip(['ding']); }
 }
 function bicara(teks) {
-  if (!('speechSynthesis' in window)) return;
+  if (!('speechSynthesis' in window)) { putarKlip(['ding']); return; }
   const u = new SpeechSynthesisUtterance(teks); u.lang = 'id-ID'; u.rate = 0.9;
   const v = speechSynthesis.getVoices().find(x => /^id/i.test(x.lang)); if (v) u.voice = v;
-  speechSynthesis.cancel(); speechSynthesis.speak(u);
+  speechSynthesis.cancel(); setTimeout(() => speechSynthesis.speak(u), 100);
+}
+
+/** Putar daftar klip berurutan memakai SATU elemen audio (lebih patuh pada kebijakan autoplay Smart TV). */
+function putarKlip(nama) {
+  const token = ++TV.seq;
+  if (!TV.audio) { TV.audio = new Audio(); TV.audio.preload = 'auto'; }
+  const a = TV.audio; let i = 0, guard = null;
+  const lanjut = () => {
+    clearTimeout(guard);
+    if (token !== TV.seq || i >= nama.length) return;
+    a.onended = lanjut; a.onerror = lanjut;
+    a.src = AUDIO_DIR + nama[i++] + '.mp3';
+    guard = setTimeout(lanjut, 6000);                       // klip macet -> lanjut ke berikutnya
+    let p; try { p = a.play(); } catch (e) { p = null; }
+    if (p && p.catch) p.catch(err => {
+      clearTimeout(guard);
+      if (err && err.name === 'NotAllowedError') {          // diblokir browser: minta interaksi lagi
+        TV.soundOn = false; const b = $('[data-snd]'); if (b) b.classList.remove('on');
+        labelSuara('Tekan tombol OK untuk aktifkan suara');
+      } else lanjut();
+    });
+  };
+  lanjut();
+}
+function klipPanggilan(p) {
+  const parts = String(p.no).split('-'), huruf = (parts[0] || '').toLowerCase().split(''), angka = (parts[1] || '').split('');
+  const n = ['ding', 'nomor-antrian'];
+  huruf.forEach(h => { if (/^[a-z]$/.test(h)) n.push('l-' + h); });
+  angka.forEach(d => { if (/^\d$/.test(d)) n.push('n' + d); });
+  n.push('silakan-menuju');
+  if (p.area === 'Dokter') {
+    const t = String(p.tujuan || '').toLowerCase(), kata = KLIP_POLI.find(k => t.indexOf(k) > -1), ruang = (t.match(/ruang\s*(\d+)/) || [])[1];
+    if (kata) { n.push('poli', kata); }
+    if (ruang) { n.push('ruang'); ruang.split('').forEach(d => n.push('n' + d)); }
+    if (!kata && !ruang) n.push('ruang-pemeriksaan');
+  } else {
+    (KLIP_AREA[p.area] || ['loket-pendaftaran']).forEach(k => n.push(k));
+  }
+  return n;
 }
 function ucapkan(p) {
   if (!TV.soundOn) return;
-  const parts = p.no.split('-'), angka = (parts[1] || '').split('').map(ch => ANGKA[+ch]).join(', ');
-  chime();
-  setTimeout(() => bicara('Nomor antrian ' + parts[0] + ', ' + angka + '. Silakan menuju ' + p.tujuan + '.'), 900);
+  if (TV.mode === 'bicara') {
+    const parts = p.no.split('-'), angka = (parts[1] || '').split('').map(ch => ANGKA[+ch]).join(', ');
+    chime();
+    setTimeout(() => bicara('Nomor antrian ' + parts[0] + ', ' + angka + '. Silakan menuju ' + p.tujuan + '.'), 900);
+  } else putarKlip(klipPanggilan(p));
 }
 
 /* ============================================================
