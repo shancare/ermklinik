@@ -6,7 +6,7 @@
    - router hash, halaman "hidup" (tidak dibuang saat pindah menu)
    ============================================================ */
 
-const App = { token: '', user: null, boot: null, pages: {}, order: [], current: '', pollKey: null };
+const App = { token: '', user: null, boot: null, pages: {}, order: [], current: '', pollKey: null, segar: {} };
 const LS = 'erm:v1:';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -35,15 +35,21 @@ function jkTeks(j) { return j === 'L' ? 'Laki-laki' : j === 'P' ? 'Perempuan' : 
 function debounce(fn, ms) { let t; return function () { const a = arguments, c = this; clearTimeout(t); t = setTimeout(() => fn.apply(c, a), ms); }; }
 function nameOfPoli(kode) { const p = ((App.boot || {}).poli || []).find(x => x.kode === kode); return p ? p.nama : kode; }
 
-/* ---------- penyimpanan lokal per pengguna ---------- */
+/* ---------- penyimpanan lokal per pengguna ----------
+   Sesi & preferensi  -> localStorage   (tetap ada saat peramban ditutup, mis. login selama satu shift)
+   Cache data ('u:...') -> sessionStorage (berisi nama/alergi/keluhan pasien & tagihan: HILANG saat tab ditutup) */
 const Store = {
-  get(k, d) { try { const v = localStorage.getItem(LS + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  _bk(k) { return k.indexOf('u:') === 0 ? sessionStorage : localStorage; },
+  get(k, d) { try { const v = this._bk(k).getItem(LS + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) {
-    try { localStorage.setItem(LS + k, JSON.stringify(v)); }
-    catch (e) { try { Object.keys(localStorage).filter(x => x.indexOf(LS + 'u:') === 0).forEach(x => localStorage.removeItem(x)); localStorage.setItem(LS + k, JSON.stringify(v)); } catch (e2) { /* tanpa cache */ } }
+    const bk = this._bk(k);
+    try { bk.setItem(LS + k, JSON.stringify(v)); }
+    catch (e) { try { Object.keys(bk).filter(x => x.indexOf(LS + 'u:') === 0).forEach(x => bk.removeItem(x)); bk.setItem(LS + k, JSON.stringify(v)); } catch (e2) { /* tanpa cache */ } }
   },
-  del(k) { try { localStorage.removeItem(LS + k); } catch (e) {} }
+  del(k) { try { this._bk(k).removeItem(LS + k); } catch (e) {} }
 };
+// Bersihkan sisa cache data versi lama yang dulu tersimpan permanen di localStorage (berisi data pasien)
+try { Object.keys(localStorage).filter(x => x.indexOf(LS + 'u:') === 0).forEach(x => localStorage.removeItem(x)); } catch (e) {}
 function userKey(k) { return 'u:' + (App.user ? App.user.username : 'anon') + ':' + k; }
 function hashStr(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h + ':' + s.length; }
 
@@ -55,12 +61,24 @@ const Perf = {
 };
 
 /* ---------- API ---------- */
-const READ_ACTIONS = /^(bootstrap|batch|cariPasien|antrianList|perawatDetail|dokterDetail|riwayatLengkap|labList|labDetail|labMaster|farmasiList|farmasiDetail|obatList|dashboard|laporan|userList|layarList|configGet|kiosInfo)$/;
-async function apiOnce(action, data, timeout, reqId) {
+const READ_ACTIONS = /^(bootstrap|batch|cariPasien|antrianList|perawatDetail|dokterDetail|riwayatLengkap|labList|labDetail|labMaster|farmasiList|farmasiDetail|obatList|dashboard|laporan|userList|layarList|configGet|kiosInfo|tarifList|kasirList|kasirDetail|piutangList|kasRingkasan|laporanKeuangan)$/;
+// Bacaan yang boleh digabung otomatis jadi 1 panggilan "batch" bila terjadi hampir bersamaan (kiosInfo bukan bacaan murni di server)
+const BATCHABLE = /^(antrianList|perawatDetail|dokterDetail|labList|labDetail|labMaster|farmasiList|farmasiDetail|obatList|dashboard|laporan|userList|layarList|configGet|tarifList|kasirList|kasirDetail|piutangList|kasRingkasan|laporanKeuangan)$/;
+// Daftar yang dimuat halaman aktif: dibawa serta pada respons aksi tulis ("_sesudah") supaya tidak perlu panggilan muat-ulang.
+const SESUDAH_HALAMAN = {
+  pendaftaran: { key: 'antrian:semua', action: 'antrianList', data: {} },
+  perawat: { key: 'antrian:perawat', action: 'antrianList', data: { tahap: 'Perawat' } },
+  dokter: { key: 'antrian:dokter', action: 'antrianList', data: { tahap: 'Dokter' } },
+  lab: { key: 'lab:list', action: 'labList', data: {} },
+  farmasi: { key: 'farmasi:list', action: 'farmasiList', data: {} },
+  kasir: { key: 'kasir:list', action: 'kasirList', data: {} }
+};
+const TANPA_SESUDAH = /^(login|gantiPassword|dokumen|ambilNomor)$/;
+async function apiOnce(action, data, timeout, reqId, sesudah) {
   const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), timeout), t0 = performance.now();
   try {
     const res = await fetch(GAS_URL, { method: 'POST', redirect: 'follow', cache: 'no-store', signal: ctrl.signal, headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action, token: App.token || '', reqId, data: data || {} }) });
+      body: JSON.stringify({ action, token: App.token || '', reqId, data: data || {}, sesudah: sesudah || undefined }) });
     const text = await res.text();
     try { const j = JSON.parse(text); Perf.add(action, Math.round(performance.now() - t0), j.ms); return j; }
     catch (e) { return { success: false, network: true, retryable: res.status >= 500 || res.status === 429 || res.status === 200, message: 'Server membalas HTTP ' + res.status + ' (bukan JSON). Periksa GAS_URL dan deployment.' }; }
@@ -71,22 +89,45 @@ async function apiOnce(action, data, timeout, reqId) {
 function waitOnline(ms) {
   return new Promise(r => { if (navigator.onLine !== false) return r(); const t = setTimeout(done, ms); function done() { clearTimeout(t); removeEventListener('online', done); r(); } addEventListener('online', done); });
 }
-async function api(action, data, opt) {
+async function apiLangsung(action, data, opt) {
   opt = opt || {};
   if (typeof GAS_URL === 'undefined' || !GAS_URL || /PASTE|XXXX/.test(GAS_URL)) return { success: false, message: 'GAS_URL belum diisi di js/config.js.' };
   const isRead = READ_ACTIONS.test(action);
   const reqId = isRead ? '' : (opt.reqId || (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random()));
+  const spec = (!isRead && !TANPA_SESUDAH.test(action)) ? SESUDAH_HALAMAN[App.current] : null;   // daftar halaman aktif ikut dibawa
   const tries = isRead ? 3 : 2;
   let res;
   for (let i = 0; i < tries; i++) {
     if (i) { await new Promise(r => setTimeout(r, 1200 * i)); if (navigator.onLine === false) await waitOnline(15000); }
-    res = await apiOnce(action, data, isRead ? (i ? 40000 : 25000) : 60000, reqId);
+    res = await apiOnce(action, data, isRead ? (i ? 40000 : 25000) : 60000, reqId, spec ? [{ action: spec.action, data: spec.data }] : null);
     if (res.success || !(res.retryable || (res.data && res.data.retry))) break;
   }
   if (!res.success && res.data && res.data.code === 'AUTH' && App.token) onSessionExpired();
+  if (spec && res.success && res.sesudah && res.sesudah[spec.action] && res.sesudah[spec.action].success) {
+    const d = res.sesudah[spec.action].data;
+    App.segar[userKey(spec.key)] = { t: Date.now(), h: hashStr(JSON.stringify(d)), data: d };      // dipakai swr() sekali, lalu dibuang
+  }
   return res;
 }
 /** GET publik (layar TV, verifikasi) — tanpa token. */
+
+/* ---------- antrean batch: bacaan yang datang berdekatan (<30 ms) digabung jadi SATU panggilan ---------- */
+const _bq = []; let _bt = null;
+function api(action, data, opt) {
+  opt = opt || {};
+  if (opt.batch === false || !BATCHABLE.test(action)) return apiLangsung(action, data, opt);
+  return new Promise(resolve => { _bq.push({ action, data: data || {}, resolve }); if (!_bt) _bt = setTimeout(kirimAntrean, 30); });
+}
+async function kirimAntrean() {
+  _bt = null;
+  const q = _bq.splice(0, _bq.length), grup = [], sisa = [], ada = {};
+  q.forEach(x => { if (!ada[x.action] && grup.length < 8) { ada[x.action] = 1; grup.push(x); } else sisa.push(x); });   // aksi sama dua kali -> kirim terpisah
+  sisa.forEach(x => apiLangsung(x.action, x.data).then(x.resolve));
+  if (grup.length === 1) { apiLangsung(grup[0].action, grup[0].data).then(grup[0].resolve); return; }
+  const r = await apiLangsung('batch', { calls: grup.map(x => ({ action: x.action, data: x.data })) });
+  grup.forEach(x => x.resolve(r.success ? (r.data[x.action] || { success: false, message: 'Tidak ada jawaban dari server.' }) : r));
+}
+
 async function apiGet(params, timeout) {
   const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), timeout || 20000);
   try {
@@ -100,7 +141,13 @@ function warmUpServer() { try { fetch(GAS_URL + '?action=ping&t=' + Date.now(), 
 /** SWR: render(data, fromCache) maksimal 2x, hanya bila data berubah. */
 async function swr(key, action, payload, render, opt) {
   opt = opt || {};
-  const fresh = opt.fresh == null ? 20000 : opt.fresh, k = userKey(key), c = Store.get(k, null);
+  const fresh = opt.fresh == null ? 20000 : opt.fresh, k = userKey(key);
+  const sg = App.segar[k];                                   // data terbaru yang ikut pada respons aksi tulis barusan
+  if (sg) {
+    delete App.segar[k];
+    if (Date.now() - sg.t < 6000) { Store.set(k, { t: Date.now(), h: sg.h, data: sg.data }); render(sg.data, false); return { success: true, data: sg.data, cached: true, segar: true }; }
+  }
+  const c = Store.get(k, null);
   if (c) render(c.data, true);
   if (c && !opt.force && Date.now() - c.t < fresh) return { success: true, data: c.data, cached: true };
   const res = await api(action, payload);
@@ -112,7 +159,7 @@ async function swr(key, action, payload, render, opt) {
   else if (c && !opt.silent) toast(res.message || 'Gagal menyegarkan data.', 'warn');
   return res;
 }
-function clearDataCache() { Object.keys(localStorage).filter(x => x.indexOf(LS + 'u:') === 0).forEach(x => localStorage.removeItem(x)); }
+function clearDataCache() { [sessionStorage, localStorage].forEach(bk => { try { Object.keys(bk).filter(x => x.indexOf(LS + 'u:') === 0).forEach(x => bk.removeItem(x)); } catch (e) {} }); }
 
 /* ---------- polling hemat (hanya saat tab terlihat, melambat saat idle) ---------- */
 const Activity = { at: Date.now(), last: {}, init() { ['pointerdown', 'keydown', 'wheel', 'touchstart', 'focus'].forEach(ev => addEventListener(ev, () => { this.at = Date.now(); }, { passive: true })); },
@@ -231,7 +278,7 @@ function closeDrawer() { document.body.classList.remove('drawer-open'); }
 
 function onSessionExpired() {
   if (!App.token) return;
-  App.token = ''; Store.del('session');
+  App.token = ''; Store.del('session'); clearDataCache();
   toast('Sesi berakhir. Silakan masuk lagi.', 'warn');
   showLogin();
 }
