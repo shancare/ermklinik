@@ -4,11 +4,8 @@
    Dibuka lewat  index.html?layar=ID  (profil diatur Admin).
    Pembaruan tiap 5 detik.
 
-   SUARA PANGGILAN (dua mode, dipilih otomatis):
-   1) "bicara"   : Web Speech (id-ID) — bila browser punya suara Indonesia.
-   2) "rekaman"  : memutar klip audio di folder audio/ (huruf, angka, tujuan) berurutan.
-                   Dipakai bila browser Smart TV tidak punya suara bicara.
-   Paksa salah satu lewat alamat:  &suara=rekaman  atau  &suara=bicara
+   SUARA PANGGILAN: selalu memakai REKAMAN aplikasi (klip di folder audio/: huruf, angka, tujuan) diputar berurutan,
+   sama di semua browser/TV. (Opsional untuk uji: tambahkan &suara=bicara pada alamat untuk memakai suara bicara browser.)
    Suara aktif dengan menekan tombol APA PUN pada remote / klik / sentuh (sekali).
    ============================================================ */
 const TV = { id: '', data: null, lastKey: null, soundOn: false, fails: 0, sig: '', ctx: null, audio: null, seq: 0, mode: '', hasIdVoice: false };
@@ -108,10 +105,8 @@ function siapkanSuara() {
   const b = $('[data-snd]'); if (b) { try { b.focus(); } catch (e) {} }
 }
 function modeSuara() {
-  const q = new URLSearchParams(location.search).get('suara');
-  if (q === 'rekaman') return 'rekaman';
-  if (q === 'bicara') return 'bicara';
-  return ('speechSynthesis' in window && TV.hasIdVoice) ? 'bicara' : 'rekaman';
+  // Selalu rekaman aplikasi (folder audio/), walau browser mendukung suara bicara. Suara bicara hanya bila dipaksa lewat &suara=bicara
+  return new URLSearchParams(location.search).get('suara') === 'bicara' ? 'bicara' : 'rekaman';
 }
 function labelSuara(teks) { const b = $('[data-snd]'); if (b) b.querySelector('span').textContent = teks; }
 function toggleSuara() {
